@@ -114,7 +114,15 @@
       <p class="sub" data-i18n="shiftIntro">Elige el día y tu horario. Cada día se registra una sola vez.</p>
       <label for="fecha" data-i18n="date">Fecha</label>
       <input id="fecha" type="date">
-      <label class="libre" for="libre"><span><span data-i18n="dayOff">Día libre</span><small data-i18n="dayOffHelp">Márcalo si hoy descansas</small></span><input id="libre" type="checkbox"></label>
+      <label for="tipo" data-i18n="dayType">Tipo de día</label>
+      <select id="tipo" aria-describedby="tipo-ayuda">
+        <option value="trabajo" data-i18n="workDay">Día trabajado</option>
+        <option value="libre" data-i18n="restDayOption">Día libre (descanso)</option>
+        <option value="enfermedad" data-i18n="sickLeave">Enfermedad</option>
+        <option value="vacaciones" data-i18n="vacationOption">Vacaciones / festivo pedido</option>
+        <option value="permiso" data-i18n="excusedLeaveOption">Permiso justificado</option>
+      </select>
+      <p class="sub" id="tipo-ayuda" data-i18n="dayTypeHelp">Si no viniste a trabajar, elige el motivo</p>
       <div id="horario">
         <div class="dos">
           <div><label for="entrada" data-i18n="start">Entrada</label><select id="entrada"></select></div>
@@ -125,8 +133,8 @@
           <div><label for="entrada2" data-i18n="startSecond">Entrada 2.ª parte</label><select id="entrada2"></select></div>
           <div><label for="salida2" data-i18n="endSecond">Salida 2.ª parte</label><select id="salida2"></select></div>
         </div>
-        <label for="pausa" data-i18n="break">Pausa</label>
-        <select id="pausa"><option id="op-sinpausa" value="0" hidden disabled data-i18n="noBreak">Sin pausa</option><option value="30" data-i18n="halfHour">30 minutos</option><option value="60" data-i18n="oneHour">1 hora</option></select>
+        <label for="pausa" data-i18n="lunchBreak">Pausa / almuerzo</label>
+        <select id="pausa"><option value="0" data-i18n="noLunchOption">Sin almuerzo (comí trabajando)</option><option value="30" data-i18n="halfHour">30 minutos</option><option value="60" data-i18n="oneHour">1 hora</option></select>
       </div>
       <div id="vista" class="vista"></div>
       <button id="b-guardar" data-i18n="save">Guardar</button>
@@ -138,7 +146,7 @@
       <div class="barra"><i id="s-barra"></i></div>
       <div class="rollo">
         <table>
-          <thead><tr><th data-i18n="day">Día</th><th data-i18n="schedule">Horario</th><th data-i18n="hours">Horas</th><th data-i18n="overtime">Extra</th></tr></thead>
+          <thead><tr><th data-i18n="day">Día</th><th data-i18n="schedule">Horario</th><th data-i18n="break">Pausa</th><th data-i18n="hours">Horas</th><th data-i18n="overtime">Extra</th></tr></thead>
           <tbody id="t-semana"></tbody>
         </table>
       </div>

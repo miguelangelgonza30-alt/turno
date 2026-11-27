@@ -61,8 +61,6 @@
   $('entrada2').value = '19:00'; $('salida2').value = '23:00';
   function partido(si) {
     $('partido').checked = si; $('tramo2').classList.toggle('oculto', !si);
-    $('op-sinpausa').hidden = !si; $('op-sinpausa').disabled = !si;
-    if (!si && $('pausa').value === '0') $('pausa').value = '60';
   }
   try {
     var ult = JSON.parse(localStorage.getItem('turno_horario'));
@@ -97,21 +95,27 @@
     if (horas > 16) return { error: function () { return t('shiftLimit', { n: 16 }); } };
     return { horas: horas, noche: noche };
   }
-  function horario(d) { return d.libre ? t('dayOff') : d.entrada + '–' + d.salida + (d.entrada2 ? '\n' + d.entrada2 + '–' + d.salida2 : ''); }
+  var motivos = { enfermedad: 'sickLeave', vacaciones: 'vacation', permiso: 'excusedLeave' };
+  function motivo(tipo) { return t(Object.prototype.hasOwnProperty.call(motivos, tipo) ? motivos[tipo] : 'dayOff'); }
+  function horario(d) { return d.libre ? motivo(d.motivo) : d.entrada + '–' + d.salida + (d.entrada2 ? '\n' + d.entrada2 + '–' + d.salida2 : ''); }
+  function pausa(d) {
+    if (d.libre) return '';
+    return d.pausa === 0 || d.pausa === '0' ? t('noLunch') : t('minutes', { n: d.pausa });
+  }
   $('fecha').value = hoy(); $('mes').value = hoy().substring(0, 7);
 
   function vista() {
-    var libre = $('libre').checked, v = $('vista');
+    var tipo = $('tipo').value, libre = tipo !== 'trabajo', v = $('vista');
     $('horario').classList.toggle('oculto', libre);
     v.className = 'vista';
     var c = libre ? { horas: 0 } : calcular();
     if (c.error) { v.className = 'vista error'; v.textContent = c.error(); return; }
     var etiqueta = document.createElement('span'), total = document.createElement('b');
-    etiqueta.textContent = libre ? t('restDay') : t('workedHours') + (c.noche ? t('overnight') : '');
+    etiqueta.textContent = libre ? motivo(tipo) : t('workedHours') + (c.noche ? t('overnight') : '');
     total.textContent = h(c.horas);
     v.textContent = ''; v.appendChild(etiqueta); v.appendChild(total);
   }
-  ['libre', 'entrada', 'salida', 'entrada2', 'salida2', 'pausa'].forEach(function (id) { $(id).addEventListener('change', vista); });
+  ['tipo', 'entrada', 'salida', 'entrada2', 'salida2', 'pausa'].forEach(function (id) { $(id).addEventListener('change', vista); });
   vista();
 
   // Un día ya guardado no se puede volver a registrar: el botón queda bloqueado.
@@ -128,11 +132,12 @@
   }
   function traducirSemana(sem) {
     var tb = $('t-semana'); tb.textContent = '';
-    if (!sem.dias.length) { var tr0 = document.createElement('tr'); celda(tr0, t('noWeekRecords'), 'gris'); tr0.firstChild.colSpan = 4; tb.appendChild(tr0); }
+    if (!sem.dias.length) { var tr0 = document.createElement('tr'); celda(tr0, t('noWeekRecords'), 'gris'); tr0.firstChild.colSpan = 5; tb.appendChild(tr0); }
     sem.dias.forEach(function (d) {
       var tr = document.createElement('tr');
       celda(tr, fechaCorta(d.fecha));
       celda(tr, horario(d), d.libre ? 'gris' : 'hor');
+      celda(tr, pausa(d));
       celda(tr, h(d.horas));
       celda(tr, h(d.extra), d.extra > 0 ? 'ex' : 'gris');
       tb.appendChild(tr);
@@ -251,7 +256,8 @@
   });
 
   $('b-guardar').addEventListener('click', function () {
-    var d = { fecha: $('fecha').value, libre: $('libre').checked, entrada: $('entrada').value, salida: $('salida').value, pausa: +$('pausa').value };
+    var tipo = $('tipo').value, libre = tipo !== 'trabajo';
+    var d = { fecha: $('fecha').value, libre: libre, motivo: libre ? tipo : '', entrada: $('entrada').value, salida: $('salida').value, pausa: +$('pausa').value };
     if ($('partido').checked && !d.libre) { d.entrada2 = $('entrada2').value; d.salida2 = $('salida2').value; }
     if (!d.fecha) { aviso($('m-registro'), function () { return t('chooseDate'); }, 'mal'); return; }
     if (!d.libre && calcular().error) { aviso($('m-registro'), calcular().error, 'mal'); return; }
@@ -261,13 +267,13 @@
       if (!r.ok) { aviso($('m-registro'), r.error, 'mal'); if (r.semana) pintarSemana(r.semana); return; }
       aviso($('m-registro'), function () {
         var fecha = fechaCorta(d.fecha);
-        if (d.libre) return t('dayOffSaved', { date: fecha });
+        if (d.libre) return t('absenceSaved', { reason: motivo(d.motivo), date: fecha });
         var tramos = horario(d).split('\n');
         var texto = tramos.length > 1 ? t('splitSchedule', { first: tramos[0], second: tramos[1] }) : tramos[0];
         return t('shiftSaved', { date: fecha, schedule: texto });
       }, 'ok');
       if (!d.libre) { try { localStorage.setItem('turno_horario', JSON.stringify({ e: d.entrada, s: d.salida, e2: d.entrada2 || '', s2: d.salida2 || '', p: String(d.pausa) })); } catch (e) {} }
-      $('libre').checked = false; vista(); pintarSemana(r.semana);
+      $('tipo').value = 'trabajo'; vista(); pintarSemana(r.semana);
     }).catch(function () { ocupado($('b-guardar'), false, function () { return t('save'); }); fallo($('m-registro'))(); });
   });
 
@@ -347,7 +353,12 @@
     var a = $('t-resumen'), b = $('t-registros'), horas = 0, normales = 0, extra = 0; a.textContent = ''; b.textContent = '';
     emps.forEach(function (e) {
       var tr = document.createElement('tr'); horas += e.horas; normales += e.normales; extra += e.extra;
-      celda(tr, e.nombre + ' (' + e.id + ')'); celda(tr, e.dias); celda(tr, e.libres);
+      var desglose = [];
+      if (e.enfermedad > 0) desglose.push(t('sickLeaveCount', { n: e.enfermedad }));
+      if (e.vacaciones > 0) desglose.push(t('vacationCount', { n: e.vacaciones }));
+      if (e.permiso > 0) desglose.push(t('excusedLeaveCount', { n: e.permiso }));
+      celda(tr, e.nombre + ' (' + e.id + ')'); celda(tr, e.dias);
+      celda(tr, desglose.length ? e.libres + ' (' + desglose.join(', ') + ')' : e.libres);
       celda(tr, h(e.horas)); celda(tr, h(e.normales)); celda(tr, h(e.extra), e.extra > 0 ? 'ex' : 'gris');
       a.appendChild(tr);
     });
@@ -356,7 +367,7 @@
       var tr = document.createElement('tr');
       celda(tr, fechaCorta(d.fecha) + (d.festivo ? t('publicHoliday') : '')); celda(tr, d.id); celda(tr, d.nombre);
       celda(tr, horario(d), d.libre ? 'gris' : 'hor');
-      celda(tr, d.libre ? '' : t('minutes', { n: d.pausa })); celda(tr, h(d.horas)); celda(tr, h(d.extra), d.extra > 0 ? 'ex' : 'gris');
+      celda(tr, pausa(d)); celda(tr, h(d.horas)); celda(tr, h(d.extra), d.extra > 0 ? 'ex' : 'gris');
       b.appendChild(tr);
     });
     $('sup-titulo').textContent = uno ? t('employeeSummary') : t('employeeSummaries');
