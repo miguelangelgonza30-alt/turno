@@ -9,7 +9,7 @@
   function connection() {
     var message = '';
     try { TurnoAPI.endpoint(); } catch (error) { message = error.message; }
-    if (!message && !navigator.onLine) message = 'Sin conexión. Puedes abrir Turno, pero necesitas conexión para consultar o guardar horas. Si un envío falló, comprueba la semana antes de repetirlo.';
+    if (!message && !navigator.onLine) message = TurnoI18n.dictionaries.es.offlineStatus;
     status.textContent = message;
     status.hidden = !message;
   }

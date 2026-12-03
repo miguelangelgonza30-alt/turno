@@ -144,6 +144,8 @@
       <div id="vista" class="vista"></div>
       <button id="b-guardar" data-i18n="save">Guardar</button>
       <div id="m-registro" class="aviso oculto" role="status"></div>
+      <div id="m-sin-conexion" class="aviso oculto" role="status"></div>
+      <div id="m-cola" class="aviso oculto" role="status"></div>
     </div>
     <div class="tarjeta">
       <h2 data-i18n="myWeek">Mi semana</h2>
@@ -157,6 +159,45 @@
       </div>
     </div>
   </section>
+
+  <dialog id="cor-dialog" class="tarjeta" aria-labelledby="cor-titulo">
+    <form id="cor-form">
+      <h2 id="cor-titulo" data-i18n="requestCorrection">Pedir corrección</h2>
+      <p class="sub" id="cor-dia"></p>
+      <label for="cor-accion" data-i18n="correctionAction">Acción</label>
+      <select id="cor-accion">
+        <option value="cambiar" data-i18n="correctionChange">Cambiar</option>
+        <option value="anular" data-i18n="correctionCancelDay">Anular este día</option>
+      </select>
+      <fieldset id="cor-valores">
+        <label for="cor-tipo" data-i18n="dayType">Tipo de día</label>
+        <select id="cor-tipo"></select>
+        <fieldset id="cor-horario">
+          <div class="dos">
+            <div><label for="cor-entrada" data-i18n="start">Entrada</label><select id="cor-entrada"></select></div>
+            <div><label for="cor-salida" data-i18n="end">Salida</label><select id="cor-salida"></select></div>
+          </div>
+          <label class="libre" for="cor-partido"><span data-i18n="splitShift">Turno partido</span><input id="cor-partido" type="checkbox"></label>
+          <div class="dos" id="cor-tramo2">
+            <div><label for="cor-entrada2" data-i18n="startSecond">Entrada 2.ª parte</label><select id="cor-entrada2"></select></div>
+            <div><label for="cor-salida2" data-i18n="endSecond">Salida 2.ª parte</label><select id="cor-salida2"></select></div>
+          </div>
+          <label for="cor-pausa" data-i18n="lunchBreak">Pausa / almuerzo</label>
+          <select id="cor-pausa"></select>
+        </fieldset>
+        <div id="cor-doc">
+          <label id="cor-doc-label" for="cor-foto"></label>
+          <input id="cor-foto" type="file" accept="image/*">
+          <p id="cor-doc-actual" class="sub" data-i18n="correctionKeepPhoto">Puedes conservar el justificante actual.</p>
+        </div>
+      </fieldset>
+      <label for="cor-razon" data-i18n="correctionReason">Razón (10–300 caracteres)</label>
+      <textarea id="cor-razon" required minlength="10" maxlength="300"></textarea>
+      <button id="cor-enviar" type="submit" data-i18n="requestCorrection">Pedir corrección</button>
+      <button id="cor-cerrar" type="button" class="enlace" data-i18n="correctionClose">Cerrar</button>
+      <div id="m-cor" class="aviso oculto" role="status"></div>
+    </form>
+  </dialog>
 
   <!-- Supervisor -->
   <section id="p-sup" class="oculto">
@@ -197,6 +238,11 @@
           <tbody id="t-resumen"></tbody>
         </table></div>
       </div>
+      <section class="tarjeta" aria-labelledby="sup-cor-titulo">
+        <h2 id="sup-cor-titulo"></h2>
+        <div id="sup-cor-lista"></div>
+        <div id="m-sup-cor" class="aviso oculto" role="status"></div>
+      </section>
       <div class="tarjeta">
         <h2 data-i18n="monthlyRecords">Registros del mes</h2>
         <div class="rollo mt10"><table>
@@ -255,7 +301,7 @@
       </details>
       <details>
         <summary data-i18n="wrongShift">Me equivoqué al registrar un día</summary>
-        <div class="resp"><p data-i18n="wrongShiftHelp">Cada día se registra una sola vez y no se puede cambiar desde el teléfono. Avisa a tu supervisor, que puede corregirlo, o envía un reporte indicando el día y el horario correcto.</p></div>
+        <div class="resp"><p data-i18n="wrongShiftHelp">Abre Mi semana y toca Pedir corrección en el día correspondiente. Tu supervisor revisará la solicitud.</p></div>
       </details>
       <details>
         <summary data-i18n="missingCode">No me llega el código al correo</summary>
@@ -288,7 +334,7 @@
     <button id="b-ayuda" class="enlace"><svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true"><circle cx="7.5" cy="7.5" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M5.6 5.8a1.9 1.9 0 1 1 2.7 1.7c-.5.3-.8.7-.8 1.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="7.5" cy="11" r=".9" fill="currentColor"/></svg><span data-i18n="help">Ayuda</span></button>
     <button id="b-sup" class="enlace"><svg width="13" height="15" viewBox="0 0 13 15" fill="none" aria-hidden="true"><rect x="1" y="6.5" width="11" height="7.5" rx="1.8" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 6.5V4.2a3 3 0 0 1 6 0v2.3" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="supervisorLogin">Acceso del supervisor</span></button>
     <p data-i18n="footer">Turno · Control de horas</p>
-    <details class="pwa-help"><summary data-i18n="installTurno">Instalar Turno</summary><p data-i18n="installHelp">En Android o Chrome, abre el menú del navegador y elige «Instalar aplicación». En iPhone o iPad, abre esta página en Safari, pulsa Compartir y «Añadir a la pantalla de inicio».</p><p data-i18n="installOffline">Se necesita conexión para consultar o guardar horas. Los registros no se guardan sin conexión.</p><button id="pwa-install" type="button" hidden data-i18n="installApp">Instalar aplicación</button></details>
+    <details class="pwa-help"><summary data-i18n="installTurno">Instalar Turno</summary><p data-i18n="installHelp">En Android o Chrome, abre el menú del navegador y elige «Instalar aplicación». En iPhone o iPad, abre esta página en Safari, pulsa Compartir y «Añadir a la pantalla de inicio».</p><p data-i18n="installOffline">Si ya has iniciado sesión en este teléfono, puedes registrar días sin conexión. Se enviarán cuando vuelva la conexión.</p><button id="pwa-install" type="button" hidden data-i18n="installApp">Instalar aplicación</button></details>
   </footer>
 
   <!-- Confirmación de cierre de sesión -->
@@ -306,6 +352,7 @@
 
 <script src="./config.js"></script>
 <script src="./api.js"></script>
+<script src="./cola.js"></script>
 <script src="./i18n.js"></script>
 <script src="./app.js"></script>
 <script src="./pwa.js"></script>
