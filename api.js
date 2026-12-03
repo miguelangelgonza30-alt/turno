@@ -12,12 +12,21 @@
     error.network = true;
     return error;
   }
+  // Consultas que solo leen: si la red deja colgada la petición (p. ej. un antivirus que
+  // intercepta HTTPS), se cortan antes y se repiten una vez. Lo que guarda no se repite.
+  var LECTURAS = { api_inicio: 1, api_semana: 1, api_supervisor: 1, api_login: 1 };
   async function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!LECTURAS[fn]) return intento(fn, args, 60000);
+    try { return await intento(fn, args, 20000); }
+    catch (e) { if (!e.network || (root.navigator && root.navigator.onLine === false)) throw e; }
+    return intento(fn, args, 30000);
+  }
+  async function intento(fn, args, espera) {
     var url = endpoint();
     if (root.navigator && root.navigator.onLine === false) throw falloRed();
-    var args = Array.prototype.slice.call(arguments, 1);
     var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 60000);
+    var timer = setTimeout(function () { controller.abort(); }, espera);
     try {
       var opciones = {
         method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
