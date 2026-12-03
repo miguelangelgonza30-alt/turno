@@ -16,7 +16,8 @@
   // si llega tarde una respuesta vieja (hay otra consulta más nueva o la sesión cambió), se ignora.
   var consultas = { semana: 0, login: 0, supervisor: 0 };
   function pedir(tipo) { return { n: ++consultas[tipo], sesion: sesion ? sesion.id : null }; }
-  function vigente(tipo, p) { return p.n === consultas[tipo] && p.sesion === (sesion ? sesion.id : null); }
+  // El área de supervisor no depende de la sesión del empleado: que esta cambie no invalida su respuesta.
+  function vigente(tipo, p) { return p.n === consultas[tipo] && (tipo === 'supervisor' || p.sesion === (sesion ? sesion.id : null)); }
 
   var servidor = TurnoAPI.call;
   function recordar(v) { try { v ? localStorage.setItem('horas', JSON.stringify(v)) : localStorage.removeItem('horas'); } catch (e) {} }
@@ -311,7 +312,11 @@
     servidor('api_login', id, pin, $('fecha').value, i18n.language()).then(function (r) {
       if (!vigente('login', p)) return;
       ocupado($('b-entrar'), false, function () { return t('signIn'); });
-      if (!r.ok) { recordar(null); if (!silencioso) aviso($('m-login'), r.error, 'mal'); mostrar('p-login'); return; }
+      if (!r.ok) {
+        recordar(null); if (!silencioso) aviso($('m-login'), r.error, 'mal');
+        if ($('p-sup').classList.contains('oculto') && $('p-ayuda').classList.contains('oculto')) mostrar('p-login');
+        return;
+      }
       aviso($('m-login'), '', 'mal'); abrirSesion(id, r.token || pin, r.nombre, r.semana, r.foto);
     }).catch(function (e) {
       if (!vigente('login', p)) return;
@@ -325,11 +330,14 @@
   function abrirSesion(id, pin, nombre, semana, foto, sinConexion) {
     sesion = { id: id, pin: pin, nombre: nombre || String(id), foto: foto || '' };
     recordar({ id: id, pin: pin, nombre: nombre });
-    ficha(sesion.nombre, 'ID ' + id, sesion.foto);
+    // Un inicio de sesión automático que termina tarde no saca al usuario del área de supervisor ni de la ayuda.
+    var fuera = !$('p-sup').classList.contains('oculto') || !$('p-ayuda').classList.contains('oculto');
+    if (!fuera) ficha(sesion.nombre, 'ID ' + id, sesion.foto);
     aviso($('m-registro'), '', 'ok');
     aviso($('m-cola'), '', 'ok');
     avisoConexion(sinConexion);
-    pintarSemana(semana); mostrar('p-registro');
+    pintarSemana(semana);
+    if (!fuera) mostrar('p-registro');
     if (!sinConexion) enviarPendientes();
   }
   $('b-entrar').addEventListener('click', function () { entrar($('id').value.trim(), $('pin').value.trim(), false); });
