@@ -53,6 +53,13 @@
     dayTypeHelp: ["Si no viniste a trabajar, elige el motivo", "Se non hai lavorato, scegli il motivo", "If you didn't work, choose the reason"],
     workDay: ["Día trabajado", "Giorno lavorato", "Day worked"],
     restDayOption: ["Día libre (descanso)", "Giorno libero (riposo)", "Day off (rest day)"],
+    viewDocument: ["Ver justificante", "Vedi giustificativo", "View supporting document"],
+    medicalPhoto: ["Foto del certificado médico", "Foto del certificato medico", "Photo of the medical certificate"],
+    leavePhoto: ["Foto del justificante", "Foto del giustificativo", "Photo of the supporting document"],
+    medicalPhotoRequired: ["Sube la foto del certificado médico.", "Carica la foto del certificato medico.", "Upload a photo of the medical certificate."],
+    leavePhotoRequired: ["Sube la foto del justificante.", "Carica la foto del giustificativo.", "Upload a photo of the supporting document."],
+    documentTooLarge: ["La imagen es demasiado grande. Elige otra foto.", "L'immagine è troppo grande. Scegli un'altra foto.", "The image is too large. Choose another photo."],
+    documentSaveError: ["No se pudo guardar el justificante. Inténtalo de nuevo.", "Impossibile salvare il giustificativo. Riprova.", "Couldn't save the supporting document. Try again."],
     sickLeave: ["Enfermedad", "Malattia", "Sick leave"],
     vacationOption: ["Vacaciones / festivo pedido", "Ferie / giorno festivo richiesto", "Vacation / requested holiday"],
     excusedLeaveOption: ["Permiso justificado", "Permesso giustificato", "Excused leave"],
@@ -256,6 +263,9 @@
   });
 
   var exact = {
+    "Sube la foto del certificado médico.": "medicalPhotoRequired",
+    "Sube la foto del justificante.": "leavePhotoRequired",
+    "No se pudo guardar el justificante. Inténtalo de nuevo.": "documentSaveError",
     "No se pudo guardar la foto.": "photoSaveError",
     "Fecha no válida.": "invalidDate",
     "La fecha está fuera del periodo permitido.": "dateOutOfRange",

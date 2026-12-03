@@ -107,6 +107,10 @@
   function vista() {
     var tipo = $('tipo').value, libre = tipo !== 'trabajo', v = $('vista');
     $('horario').classList.toggle('oculto', libre);
+    var requiere = tipo === 'enfermedad' || tipo === 'permiso';
+    $('justificante-caja').classList.toggle('oculto', !requiere);
+    $('justificante').required = requiere; $('justificante').disabled = !requiere;
+    $('justificante-etiqueta').textContent = t(tipo === 'permiso' ? 'leavePhoto' : 'medicalPhoto');
     v.className = 'vista';
     var c = libre ? { horas: 0 } : calcular();
     if (c.error) { v.className = 'vista error'; v.textContent = c.error(); return; }
@@ -117,6 +121,34 @@
   }
   ['tipo', 'entrada', 'salida', 'entrada2', 'salida2', 'pausa'].forEach(function (id) { $(id).addEventListener('change', vista); });
   vista();
+
+  $('justificante').addEventListener('change', function () {
+    $('justificante-nombre').textContent = this.files && this.files[0] ? this.files[0].name : '';
+  });
+  function limpiarJustificante() { $('justificante').value = ''; $('justificante-nombre').textContent = ''; }
+  // Reducir el documento antes de enviarlo para respetar el límite del servidor.
+  function prepararJustificante(archivo) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(archivo), im = new Image();
+      im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('photoUnreadable')); };
+      im.onload = function () {
+        URL.revokeObjectURL(url);
+        try {
+          function reducir(maximo, calidad) {
+            var escala = Math.min(1, maximo / Math.max(im.width, im.height)), c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(im.width * escala)); c.height = Math.max(1, Math.round(im.height * escala));
+            var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', calidad);
+          }
+          var datos = reducir(1600, 0.7);
+          if (datos.length > 1400000) datos = reducir(1200, 0.6);
+          if (datos.length > 1500000) { reject(new Error('documentTooLarge')); return; }
+          resolve(datos);
+        } catch (e) { reject(new Error('photoUnreadable')); }
+      };
+      im.src = url;
+    });
+  }
 
   // Un día ya guardado no se puede volver a registrar: el botón queda bloqueado.
   var semanaActual = null;
@@ -151,7 +183,7 @@
   function entrar(id, pin, silencioso) {
     ocupado($('b-entrar'), true, function () { return t('signingIn'); });
     var p = pedir('login');
-    servidor('api_login', id, pin, $('fecha').value).then(function (r) {
+    servidor('api_login', id, pin, $('fecha').value, i18n.language()).then(function (r) {
       if (!vigente('login', p)) return;
       ocupado($('b-entrar'), false, function () { return t('signIn'); });
       if (!r.ok) { recordar(null); if (!silencioso) aviso($('m-login'), r.error, 'mal'); mostrar('p-login'); return; }
@@ -173,6 +205,7 @@
     consultas.semana++; consultas.login++; consultas.supervisor++;
     ocupado($('b-entrar'), false, function () { return t('signIn'); }); ocupado($('b-guardar'), false, function () { return t('save'); }); ocupado($('b-ver'), false, function () { return t('viewHours'); });
     sesion = null; semanaActual = null; recordar(null); $('id').value = ''; $('pin').value = '';
+    limpiarJustificante();
     ficha(''); aviso($('m-registro'), '', 'ok');
     $('fecha').value = hoy(); mostrar('p-login');
   }
@@ -220,7 +253,7 @@
     if (!/^\d{4,8}$/.test(d.pin)) { aviso($('m-nuevo'), function () { return t('invalidPin'); }, 'mal'); return; }
     if (d.pin !== $('n-pin2').value.trim()) { aviso($('m-nuevo'), function () { return t('pinMismatch'); }, 'mal'); return; }
     if (!$('n-acepto').checked) { aviso($('m-nuevo'), function () { return t('privacyRequired'); }, 'mal'); return; }
-    d.acepta = true;
+    d.acepta = true; d.idioma = i18n.language();
     ocupado($('b-registrar'), true, function () { return t('sendingCode'); });
     servidor('api_registroCodigo', d).then(function (r) {
       ocupado($('b-registrar'), false, function () { return t('sendCode'); });
@@ -257,12 +290,21 @@
 
   $('b-guardar').addEventListener('click', function () {
     var tipo = $('tipo').value, libre = tipo !== 'trabajo';
-    var d = { fecha: $('fecha').value, libre: libre, motivo: libre ? tipo : '', entrada: $('entrada').value, salida: $('salida').value, pausa: +$('pausa').value };
+    var d = { idioma: i18n.language(), fecha: $('fecha').value, libre: libre, motivo: libre ? tipo : '', entrada: $('entrada').value, salida: $('salida').value, pausa: +$('pausa').value };
     if ($('partido').checked && !d.libre) { d.entrada2 = $('entrada2').value; d.salida2 = $('salida2').value; }
     if (!d.fecha) { aviso($('m-registro'), function () { return t('chooseDate'); }, 'mal'); return; }
     if (!d.libre && calcular().error) { aviso($('m-registro'), calcular().error, 'mal'); return; }
+    var requiere = tipo === 'enfermedad' || tipo === 'permiso';
+    var archivo = $('justificante').files && $('justificante').files[0];
+    if (requiere && !archivo) { aviso($('m-registro'), function () { return t(tipo === 'enfermedad' ? 'medicalPhotoRequired' : 'leavePhotoRequired'); }, 'mal'); return; }
     ocupado($('b-guardar'), true, function () { return t('saving'); });
-    servidor('api_guardar', sesion.id, sesion.pin, d).then(function (r) {
+    var actual = sesion;
+    (requiere ? prepararJustificante(archivo) : Promise.resolve('')).then(function (datos) {
+      if (sesion !== actual) throw new Error('sessionChanged');
+      if (datos) d.justificante = datos;
+      return servidor('api_guardar', actual.id, actual.pin, d);
+    }).then(function (r) {
+      if (sesion !== actual) return;
       ocupado($('b-guardar'), false, function () { return t('save'); });
       if (!r.ok) { aviso($('m-registro'), r.error, 'mal'); if (r.semana) pintarSemana(r.semana); return; }
       aviso($('m-registro'), function () {
@@ -273,8 +315,13 @@
         return t('shiftSaved', { date: fecha, schedule: texto });
       }, 'ok');
       if (!d.libre) { try { localStorage.setItem('turno_horario', JSON.stringify({ e: d.entrada, s: d.salida, e2: d.entrada2 || '', s2: d.salida2 || '', p: String(d.pausa) })); } catch (e) {} }
-      $('tipo').value = 'trabajo'; vista(); pintarSemana(r.semana);
-    }).catch(function () { ocupado($('b-guardar'), false, function () { return t('save'); }); fallo($('m-registro'))(); });
+      limpiarJustificante(); $('tipo').value = 'trabajo'; vista(); pintarSemana(r.semana);
+    }).catch(function (e) {
+      if (sesion !== actual) return;
+      ocupado($('b-guardar'), false, function () { return t('save'); });
+      if (e && (e.message === 'photoUnreadable' || e.message === 'documentTooLarge')) aviso($('m-registro'), function () { return t(e.message); }, 'mal');
+      else if (!e || e.message !== 'sessionChanged') fallo($('m-registro'))();
+    });
   });
 
   // ----- supervisor -----
@@ -367,6 +414,11 @@
       var tr = document.createElement('tr');
       celda(tr, fechaCorta(d.fecha) + (d.festivo ? t('publicHoliday') : '')); celda(tr, d.id); celda(tr, d.nombre);
       celda(tr, horario(d), d.libre ? 'gris' : 'hor');
+      if (typeof d.justificante === 'string' && d.justificante.indexOf('https://drive.google.com/') === 0) {
+        var enlace = document.createElement('a'); enlace.href = d.justificante;
+        enlace.target = '_blank'; enlace.rel = 'noopener noreferrer'; enlace.textContent = t('viewDocument');
+        tr.lastChild.appendChild(document.createElement('br')); tr.lastChild.appendChild(enlace);
+      }
       celda(tr, pausa(d)); celda(tr, h(d.horas)); celda(tr, h(d.extra), d.extra > 0 ? 'ex' : 'gris');
       b.appendChild(tr);
     });
@@ -459,7 +511,7 @@
   var empresaPredeterminada = false;
   $('idioma').addEventListener('change', function () {
     i18n.setLanguage(this.value);
-    traducirPantalla();
+    traducirPantalla(); vista();
   });
 
   // ----- arranque -----

@@ -123,6 +123,11 @@
         <option value="permiso" data-i18n="excusedLeaveOption">Permiso justificado</option>
       </select>
       <p class="sub" id="tipo-ayuda" data-i18n="dayTypeHelp">Si no viniste a trabajar, elige el motivo</p>
+      <div id="justificante-caja" class="oculto">
+        <label id="justificante-etiqueta" for="justificante">Foto del certificado médico</label>
+        <input id="justificante" type="file" accept="image/*" aria-describedby="justificante-nombre">
+        <small id="justificante-nombre" class="sub"></small>
+      </div>
       <div id="horario">
         <div class="dos">
           <div><label for="entrada" data-i18n="start">Entrada</label><select id="entrada"></select></div>
