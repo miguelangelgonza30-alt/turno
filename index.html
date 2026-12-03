@@ -124,9 +124,14 @@
       </select>
       <p class="sub" id="tipo-ayuda" data-i18n="dayTypeHelp">Si no viniste a trabajar, elige el motivo</p>
       <div id="justificante-caja" class="oculto">
-        <label id="justificante-etiqueta" for="justificante">Foto del certificado médico</label>
-        <input id="justificante" type="file" accept="image/*" aria-describedby="justificante-nombre">
-        <small id="justificante-nombre" class="sub"></small>
+        <input id="justificante" class="doc-archivo" type="file" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg" data-i18n-aria="documentUpload" aria-describedby="justificante-ayuda">
+        <label class="doc-control" for="justificante">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 13h6 M9 17h6"/></svg>
+          <img class="doc-miniatura oculto" alt="">
+          <span class="doc-inicio" data-i18n="documentUpload">Subir PDF o foto (JPG)</span>
+          <span class="doc-elegido oculto"><span class="doc-nombre"></span><span class="doc-tipo"></span><small data-i18n="documentChange">Cambiar</small></span>
+        </label>
+        <p id="justificante-ayuda" class="sub doc-ayuda oculto" data-i18n="documentSickHelp">Sube el certificado o attestato del INPS (PDF o foto). Debe verse el número de protocolo (PUC).</p>
       </div>
       <div id="horario">
         <div class="dos">
@@ -186,8 +191,14 @@
           <select id="cor-pausa"></select>
         </fieldset>
         <div id="cor-doc">
-          <label id="cor-doc-label" for="cor-foto"></label>
-          <input id="cor-foto" type="file" accept="image/*">
+          <input id="cor-foto" class="doc-archivo" type="file" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg" data-i18n-aria="documentUpload" aria-describedby="cor-doc-ayuda cor-doc-actual">
+          <label class="doc-control" for="cor-foto">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 13h6 M9 17h6"/></svg>
+            <img class="doc-miniatura oculto" alt="">
+            <span class="doc-inicio" data-i18n="documentUpload">Subir PDF o foto (JPG)</span>
+            <span class="doc-elegido oculto"><span class="doc-nombre"></span><span class="doc-tipo"></span><small data-i18n="documentChange">Cambiar</small></span>
+          </label>
+          <p id="cor-doc-ayuda" class="sub doc-ayuda oculto" data-i18n="documentSickHelp">Sube el certificado o attestato del INPS (PDF o foto). Debe verse el número de protocolo (PUC).</p>
           <p id="cor-doc-actual" class="sub" data-i18n="correctionKeepPhoto">Puedes conservar el justificante actual.</p>
         </div>
       </fieldset>
@@ -257,7 +268,7 @@
       </div>
       <div class="tarjeta">
         <h2 data-i18n="sendPayroll">Enviar a la gestoría</h2>
-        <p class="sub" data-i18n="exportHelp">Recibe en el correo del supervisor el resumen del mes en un archivo que se abre con Excel.</p>
+        <p class="sub" data-i18n="exportHelp">El supervisor recibe el resumen mensual por correo, con un PDF y un CSV para Excel.</p>
         <button id="b-exportar" class="secundario" data-i18n="sendSummary">Enviar resumen del mes a mi correo</button>
         <div id="m-exp" class="aviso oculto" role="status"></div>
       </div>

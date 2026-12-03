@@ -117,7 +117,8 @@
     var requiere = tipo === 'enfermedad' || tipo === 'permiso';
     $('justificante-caja').classList.toggle('oculto', !requiere);
     $('justificante').required = requiere; $('justificante').disabled = !requiere;
-    $('justificante-etiqueta').textContent = t(tipo === 'permiso' ? 'leavePhoto' : 'medicalPhoto');
+    $('justificante-ayuda').classList.toggle('oculto', tipo !== 'enfermedad');
+    describirJustificante($('justificante'), tipo === 'enfermedad' ? ['justificante-ayuda'] : []);
     v.className = 'vista';
     var c = libre ? { horas: 0 } : calcular();
     if (c.error) { v.className = 'vista error'; v.textContent = c.error(); return; }
@@ -129,12 +130,72 @@
   ['tipo', 'entrada', 'salida', 'entrada2', 'salida2', 'pausa'].forEach(function (id) { $(id).addEventListener('change', vista); });
   vista();
 
-  $('justificante').addEventListener('change', function () {
-    $('justificante-nombre').textContent = this.files && this.files[0] ? this.files[0].name : '';
+  function tipoJustificante(archivo) {
+    if (archivo.type) return archivo.type;
+    if (/\.pdf$/i.test(archivo.name)) return 'application/pdf';
+    if (/\.jpe?g$/i.test(archivo.name)) return 'image/jpeg';
+    return '';
+  }
+  function errorJustificante(archivo, tipo) {
+    if (tipo !== 'application/pdf' && tipo !== 'image/jpeg') return 'documentTypeError';
+    if (tipo === 'application/pdf' && archivo.size > 1100000) return 'documentPdfTooLarge';
+    return '';
+  }
+  function esErrorJustificante(error) {
+    return error && ['photoUnreadable', 'documentTooLarge', 'documentTypeError', 'documentPdfTooLarge', 'documentUnreadable'].indexOf(error.message) !== -1;
+  }
+  function describirJustificante(input, ids) {
+    if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+    else input.removeAttribute('aria-describedby');
+  }
+  function pintarJustificante(input) {
+    var control = input.nextElementSibling, miniatura = control.querySelector('.doc-miniatura');
+    var anterior = miniatura.getAttribute('src');
+    if (anterior) URL.revokeObjectURL(anterior);
+    miniatura.removeAttribute('src');
+    var archivo = input.files[0], tipo = archivo ? tipoJustificante(archivo) : '';
+    var error = archivo ? errorJustificante(archivo, tipo) : '', elegido = !!archivo && !error;
+    var foto = elegido && tipo === 'image/jpeg';
+    control.querySelector('.doc-inicio').classList.toggle('oculto', elegido);
+    control.querySelector('.doc-elegido').classList.toggle('oculto', !elegido);
+    control.querySelector('.doc-nombre').textContent = elegido ? archivo.name : '';
+    control.querySelector('.doc-tipo').textContent = elegido ? (foto ? 'JPG' : 'PDF') : '';
+    control.querySelector('svg').classList.toggle('oculto', foto);
+    miniatura.classList.toggle('oculto', !foto);
+    if (foto) miniatura.src = URL.createObjectURL(archivo);
+    return error;
+  }
+  [['justificante', 'm-registro'], ['cor-foto', 'm-cor']].forEach(function (ids) {
+    $(ids[0]).addEventListener('change', function () {
+      var error = pintarJustificante(this), avisoCampo = $(ids[1]);
+      if (error) {
+        aviso(avisoCampo, function () { return t(error); }, 'mal');
+        this.turnoError = avisoCampo.turnoTexto;
+      } else if (this.turnoError && avisoCampo.turnoTexto === this.turnoError) {
+        aviso(avisoCampo, '', 'mal');
+        this.turnoError = null;
+      }
+    });
   });
-  function limpiarJustificante() { $('justificante').value = ''; $('justificante-nombre').textContent = ''; }
-  // Reducir el documento antes de enviarlo para respetar el límite del servidor.
+  function limpiarJustificante(id) {
+    var input = $(id || 'justificante');
+    input.value = '';
+    pintarJustificante(input);
+  }
+  // Reducir solo la foto. El PDF conserva sus bytes originales.
   function prepararJustificante(archivo) {
+    var tipo = tipoJustificante(archivo), error = errorJustificante(archivo, tipo);
+    if (error) return Promise.reject(new Error(error));
+    if (tipo === 'application/pdf') {
+      return new Promise(function (resolve, reject) {
+        var lector = new FileReader();
+        lector.onerror = function () { reject(new Error('documentUnreadable')); };
+        lector.onload = function () {
+          resolve('data:application/pdf;base64,' + lector.result.slice(lector.result.indexOf(',') + 1));
+        };
+        lector.readAsDataURL(archivo);
+      });
+    }
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(archivo), im = new Image();
       im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('photoUnreadable')); };
@@ -178,7 +239,10 @@
     $('cor-doc-actual').classList.toggle('oculto', !conservaFoto);
     $('cor-foto').disabled = !necesitaFoto;
     $('cor-foto').required = necesitaFoto && !conservaFoto;
-    $('cor-doc-label').textContent = t(tipo === 'permiso' ? 'leavePhoto' : 'medicalPhoto');
+    $('cor-doc-ayuda').classList.toggle('oculto', tipo !== 'enfermedad');
+    var descripciones = tipo === 'enfermedad' ? ['cor-doc-ayuda'] : [];
+    if (conservaFoto) descripciones.push('cor-doc-actual');
+    describirJustificante($('cor-foto'), descripciones);
     if (diaCorreccion) $('cor-dia').textContent = fechaCorta(diaCorreccion.fecha);
   }
   ['cor-accion', 'cor-tipo', 'cor-partido'].forEach(function (id) {
@@ -187,6 +251,7 @@
   function abrirCorreccion(dia) {
     diaCorreccion = dia;
     $('cor-form').reset();
+    limpiarJustificante('cor-foto');
     $('cor-tipo').value = dia.libre ? dia.motivo : 'trabajo';
     $('cor-partido').checked = !!dia.entrada2;
     ['entrada', 'salida', 'entrada2', 'salida2', 'pausa'].forEach(function (id) {
@@ -197,6 +262,9 @@
     dialogoCorreccion.showModal();
   }
   $('cor-cerrar').addEventListener('click', function () { dialogoCorreccion.close(); });
+  dialogoCorreccion.addEventListener('close', function () {
+    if (!dialogoCorreccion.open) limpiarJustificante('cor-foto');
+  });
   dialogoCorreccion.addEventListener('cancel', function (e) {
     if ($('cor-enviar').disabled) e.preventDefault();
   });
@@ -217,11 +285,11 @@
         d.entrada2 = $('cor-entrada2').value; d.salida2 = $('cor-salida2').value;
       }
     }
-    var foto = $('cor-foto').disabled ? null : $('cor-foto').files[0];
+    var archivo = $('cor-foto').disabled ? null : $('cor-foto').files[0];
     ocupado($('cor-enviar'), true, function () { return t('sending'); });
     $('cor-cerrar').disabled = true;
     try {
-      if (foto) d.justificante = await prepararJustificante(foto);
+      if (archivo) d.justificante = await prepararJustificante(archivo);
       if (sesion !== actual) return;
       var r = await servidor('api_correccion', actual.id, actual.pin, d);
       if (sesion !== actual) return;
@@ -237,7 +305,7 @@
       dialogoCorreccion.close();
       aviso($('m-registro'), function () { return t('correctionSent'); }, 'ok');
     } catch (err) {
-      if (err.message === 'photoUnreadable' || err.message === 'documentTooLarge') {
+      if (esErrorJustificante(err)) {
         aviso($('m-cor'), function () { return t(err.message); }, 'mal');
       } else fallo($('m-cor'))();
     } finally {
@@ -477,7 +545,7 @@
         if (sesion !== actual) break;
         if (!r || typeof r.ok !== 'boolean') { fallo($('m-cola'))(); break; }
         recibido = true;
-        cola.remove(entrada.clave);
+        if (r.ok || r.error !== 'No se pudo comprobar el certificado. Inténtalo de nuevo.') cola.remove(entrada.clave);
         avisoConexion(false);
         if (r.ok) enviados.push(entrada.d.fecha);
         else if (r.error !== 'Ese día ya está registrado. Si hay un error, avisa al supervisor.') rechazados.push({ fecha: entrada.d.fecha, error: r.error });
@@ -551,7 +619,7 @@
       if (sesion !== actual) return;
       guardando = null;
       bloqueo();
-      if (e && (e.message === 'photoUnreadable' || e.message === 'documentTooLarge')) aviso($('m-registro'), function () { return t(e.message); }, 'mal');
+      if (esErrorJustificante(e)) aviso($('m-registro'), function () { return t(e.message); }, 'mal');
       else if (e && e.network) {
         try {
           var creado = Date.now(), clave = creado + '-' + Math.random().toString(36).slice(2);
