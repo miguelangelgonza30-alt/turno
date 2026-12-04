@@ -640,7 +640,8 @@
   setInterval(function () { if (!document.hidden) enviarPendientes(); }, 60000);
 
   function rangoVacaciones(r) {
-    return r.desde + '–' + r.hasta + ' · ' + t(r.dias === 1 ? 'vacationOneDay' : 'vacationDays', { n: r.dias });
+    function f(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
+    return (r.desde === r.hasta ? f(r.desde) : f(r.desde) + ' – ' + f(r.hasta)) + ' · ' + t(r.dias === 1 ? 'vacationOneDay' : 'vacationDays', { n: r.dias });
   }
   var estadosVacaciones = { Pendiente: 'vacationPending', Aprobada: 'vacationApproved', Rechazada: 'vacationRejected', Anulada: 'vacationCancelled' };
   function pintarVacaciones() {
