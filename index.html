@@ -107,6 +107,14 @@
     <button id="b-nuevo-volver" class="enlace" data-i18n="haveId">Ya tengo ID</button>
   </section>
 
+  <section id="p-privacidad" class="tarjeta oculto" aria-labelledby="privacidad-titulo">
+    <h2 id="privacidad-titulo" data-i18n="privacy">Aviso de privacidad</h2>
+    <p id="privacidad-texto" class="privacy-notice"></p>
+    <button id="b-aceptar-privacidad" data-i18n="acceptPrivacy">Acepto</button>
+    <div id="m-privacidad" class="aviso mal oculto" role="alert"></div>
+    <button id="b-privacidad-volver" class="enlace oculto" data-i18n="back">Volver</button>
+  </section>
+
   <!-- Registro del día -->
   <section id="p-registro" class="oculto">
     <div class="tarjeta">
@@ -131,7 +139,7 @@
           <span class="doc-inicio" data-i18n="documentUpload">Subir PDF o foto (JPG)</span>
           <span class="doc-elegido oculto"><span class="doc-nombre"></span><span class="doc-tipo"></span><small data-i18n="documentChange">Cambiar</small></span>
         </label>
-        <p id="justificante-ayuda" class="sub doc-ayuda oculto" data-i18n="documentSickHelp">Sube el certificado o attestato del INPS (PDF o foto). Debe verse el número de protocolo (PUC).</p>
+        <p id="justificante-ayuda" class="sub doc-ayuda oculto" data-i18n="documentSickHelp">Sube preferiblemente el attestato del INPS sin diagnóstico (PDF o JPG), con el número de protocolo (PUC) visible.</p>
       </div>
       <div id="horario">
         <div class="dos">
@@ -163,6 +171,7 @@
         </table>
       </div>
     </div>
+    <button id="b-privacidad" class="enlace" data-i18n="privacyLink">Privacidad</button>
   </section>
 
   <dialog id="cor-dialog" class="tarjeta" aria-labelledby="cor-titulo">

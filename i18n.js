@@ -4,6 +4,14 @@
   // Each row is ordered es, it, en. Spanish is the source text.
   var idiomas = ['es', 'it', 'en'];
   var textos = {
+    noResponse: ["No hay respuesta del servidor. Inténtalo de nuevo.","Il server non risponde. Riprova.","The server is not responding. Please try again."],
+    privacyLink: ["Privacidad","Privacy","Privacy"],
+    acceptPrivacy: ["Acepto","Accetto","I accept"],
+    contactCompany: ["contacta con la empresa","contatta l’azienda","contact the company"],
+    privacyAcceptanceRequired: ["Debes aceptar el aviso de privacidad.","Devi accettare l’informativa sulla privacy.","You must accept the privacy notice."],
+    privacyVersion: ["Versión del aviso de privacidad no válida.","Versione dell’informativa sulla privacy non valida.","Invalid privacy notice version."],
+    archivedMonth: ["Ese mes ya está archivado. Pide al supervisor que lo corrija en la hoja.","Quel mese è già archiviato. Chiedi al responsabile di correggerlo nel foglio.","That month is archived. Ask your supervisor to correct it in the spreadsheet."],
+    privacyNotice: ["Responsable: {empresa}.\nDatos: ID, nombre, correo, teléfono si lo facilitas, idioma, horas trabajadas y ausencias, certificados de enfermedad o permiso y número de protocolo INPS (PUC).\nFinalidad: registro de asistencia, nóminas y obligaciones legales del empleador.\nAcceso: el supervisor de la empresa. Los certificados se guardan en una carpeta privada de Google Drive de la empresa y no se comparten.\nConservación: registros de horas durante el plazo legal; certificados y justificantes se eliminan automáticamente después de 2 años.\nPara enfermedad, sube preferiblemente el «attestato» del INPS sin diagnóstico en lugar del certificado completo.\nDerechos: acceso, rectificación, supresión, limitación y oposición; puedes reclamar ante el Garante per la protezione dei dati personali. Para ejercerlos: {contacto}.","Titolare: {empresa}.\nDati: ID, nome, email, telefono se fornito, lingua, ore lavorate e assenze, certificati di malattia o permesso e numero di protocollo INPS (PUC).\nFinalità: registrazione delle presenze, buste paga e obblighi legali del datore di lavoro.\nAccesso: il responsabile aziendale. I certificati sono conservati in una cartella privata di Google Drive dell’azienda e non vengono condivisi.\nConservazione: registri delle ore per il periodo previsto dalla legge; certificati e giustificativi sono eliminati automaticamente dopo 2 anni.\nPer la malattia, carica preferibilmente l’attestato INPS senza diagnosi invece del certificato completo.\nDiritti: accesso, rettifica, cancellazione, limitazione e opposizione; puoi presentare reclamo al Garante per la protezione dei dati personali. Per esercitarli: {contacto}.","Controller: {empresa}.\nData: ID, name, email, phone if provided, language, hours worked and absences, sick leave or permit certificates and the INPS protocol number (PUC).\nPurpose: attendance records, payroll and the employer’s legal obligations.\nAccess: the company supervisor. Certificates are stored in the company’s private Google Drive folder and are not shared.\nRetention: time records for the period required by law; certificates and supporting documents are deleted automatically after 2 years.\nFor sick leave, preferably upload the INPS “attestato” without a diagnosis instead of the full certificate.\nRights: access, rectification, erasure, restriction and objection; you may complain to the Garante per la protezione dei dati personali. To exercise your rights: {contacto}."],
     offlineSession: ["Sin conexión. Puedes registrar días y se enviarán cuando vuelva la conexión.", "Sei offline. Puoi registrare i giorni e verranno inviati al ripristino della connessione.", "You’re offline. You can log days and they’ll be sent when you reconnect."],
     queuedDay: ["Sin conexión: el día se ha guardado en el teléfono y se enviará solo cuando vuelva la conexión.", "Sei offline: il giorno è stato salvato sul telefono e verrà inviato automaticamente quando tornerà la connessione.", "You’re offline. The day was saved on this phone and will be sent automatically when you reconnect."],
     pendingSend: ["Pendiente de enviar", "In attesa di invio", "Pending upload"],
@@ -69,7 +77,7 @@
     leavePhotoRequired: ["Sube el justificante en PDF o JPG.", "Carica il giustificativo in PDF o JPG.", "Upload the supporting document as a PDF or JPG."],
     documentUpload: ["Subir PDF o foto (JPG)", "Carica PDF o foto (JPG)", "Upload PDF or photo (JPG)"],
     documentChange: ["Cambiar", "Cambia", "Change"],
-    documentSickHelp: ["Sube el certificado o attestato del INPS (PDF o foto). Debe verse el número de protocolo (PUC).", "Carica il certificato o l’attestato INPS (PDF o foto). Il numero di protocollo (PUC) deve essere visibile.", "Upload the INPS certificate or attestation (PDF or photo). The protocol number (PUC) must be visible."],
+    documentSickHelp: ["Sube preferiblemente el attestato del INPS sin diagnóstico (PDF o JPG), con el número de protocolo (PUC) visible.","Carica preferibilmente l’attestato INPS senza diagnosi (PDF o JPG), con il numero di protocollo (PUC) visibile.","Preferably upload the INPS attestato without a diagnosis (PDF or JPG), with the protocol number (PUC) visible."],
     documentTypeError: ["Solo se aceptan archivos PDF o JPG.", "Sono accettati solo file PDF o JPG.", "Only PDF or JPG files are accepted."],
     documentPdfTooLarge: ["El PDF es demasiado grande (máx. 1 MB).", "Il PDF è troppo grande (max 1 MB).", "The PDF is too large (max 1 MB)."],
     documentUnreadable: ["No se pudo leer el PDF.", "Impossibile leggere il PDF.", "Couldn't read the PDF."],
@@ -306,6 +314,9 @@
   });
 
   var exact = {
+    "Debes aceptar el aviso de privacidad.": "privacyAcceptanceRequired",
+    "Versión del aviso de privacidad no válida.": "privacyVersion",
+    "Ese mes ya está archivado. Pide al supervisor que lo corrija en la hoja.": "archivedMonth",
     "Acción de corrección no válida.": "correctionBadAction",
     "La razón debe tener entre 10 y 300 caracteres.": "correctionReasonError",
     "No se encontró el día registrado.": "correctionMissingDay",
