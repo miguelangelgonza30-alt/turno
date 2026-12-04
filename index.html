@@ -277,6 +277,10 @@
           <thead><tr><th data-i18n="employee">Empleado</th><th data-i18n="days">Días</th><th data-i18n="daysOff">Libres</th><th data-i18n="hours">Horas</th><th data-i18n="regularHours">Normales</th><th data-i18n="overtime">Extra</th></tr></thead>
           <tbody id="t-resumen"></tbody>
         </table></div>
+        <div id="sup-desbloquear" class="oculto">
+          <button id="b-desbloquear" type="button" class="secundario" data-i18n="unlockAccess">Desbloquear acceso</button>
+          <div id="m-desbloquear" class="aviso oculto" role="status"></div>
+        </div>
       </div>
       <section class="tarjeta" aria-labelledby="sup-cor-titulo">
         <h2 id="sup-cor-titulo"></h2>
@@ -298,7 +302,11 @@
       <div class="tarjeta">
         <h2 data-i18n="employeeRegistration">Alta de empleados</h2>
         <p class="sub" data-i18n="inviteHelp">Da este código a cada empleado nuevo. Sin él nadie puede registrarse.</p>
-        <div class="vista"><span data-i18n="companyCode">Código de la empresa</span><b id="sup-inv"></b></div>
+        <div class="vista codigo-alta">
+          <span data-i18n="companyCode">Código de la empresa</span><b id="sup-inv" aria-live="polite"></b>
+          <button id="b-codigo-alta" type="button" class="secundario" data-i18n="changeCompanyCode">Cambiar código</button>
+        </div>
+        <div id="m-codigo-alta" class="aviso oculto" role="status"></div>
       </div>
       <div class="tarjeta">
         <h2 data-i18n="sendPayroll">Enviar a la gestoría</h2>

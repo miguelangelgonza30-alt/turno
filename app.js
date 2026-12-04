@@ -20,7 +20,13 @@
   function vigente(tipo, p) { return p.n === consultas[tipo] && (tipo === 'supervisor' || p.sesion === (sesion ? sesion.id : null)); }
 
   var servidor = TurnoAPI.call;
-  function recordar(v) { if (v) v = { id: v.id, pin: v.pin, nombre: v.nombre, privacidad: v.privacidad }; try { v ? localStorage.setItem('horas', JSON.stringify(v)) : localStorage.removeItem('horas'); } catch (e) {} }
+  function recordar(v) {
+    try {
+      if (v && typeof v.pin === 'string' && v.pin.indexOf('t:') === 0) {
+        localStorage.setItem('horas', JSON.stringify({ id: v.id, pin: v.pin, nombre: v.nombre, privacidad: v.privacidad }));
+      } else localStorage.removeItem('horas');
+    } catch (e) {}
+  }
   function recordado() { try { return JSON.parse(localStorage.getItem('horas')); } catch (e) { return null; } }
   function hoy() { var d = new Date(); return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()); }
   function dos(n) { return (n < 10 ? '0' : '') + n; }
@@ -761,6 +767,7 @@
     ocupado($('b-ver'), false, function () { return t('viewHours'); });
     aviso($('m-sup-cor'), '', 'mal');
     aviso($('m-sup-vac'), '', 'mal'); aviso($('m-anual'), '', 'mal');
+    aviso($('m-desbloquear'), '', 'mal'); aviso($('m-codigo-alta'), '', 'mal');
     $('sup-cor-lista').textContent = '';
     $('sup-vac-lista').textContent = '';
     supDatos = null; supMesPedido = ''; $('sup-emp-caja').classList.add('oculto');
@@ -791,7 +798,7 @@
     if (!clave || !mesPedido) { aviso($('m-sup'), function () { return t('needPasswordAndMonth'); }, 'mal'); return; }
     supMesPedido = mesPedido;
     ocupado($('b-ver'), true, function () { return t('loading'); });
-    var p = pedir('supervisor'), revision = revisionVacacionesSup;
+    var p = pedir('supervisor'), revision = revisionVacacionesSup, revisionInvitacion = revisionInvitacionSup;
     servidor('api_supervisor', clave, mesPedido).then(function (r) {
       if (!vigente('supervisor', p)) return;
       ocupado($('b-ver'), false, function () { return t('viewHours'); });
@@ -799,6 +806,7 @@
       claveSup = r.ficha || clave; $('clave').value = ''; $('sup-clave').classList.add('oculto'); aviso($('m-sup'), '', 'mal');
       $('b-olvido').classList.add('oculto'); $('sup-rec').classList.add('oculto');
       if (supDatos && revision !== revisionVacacionesSup) r.vacaciones = supDatos.vacaciones;
+      if (supDatos && revisionInvitacion !== revisionInvitacionSup) r.invitacion = supDatos.invitacion;
       supDatos = r; supMes = mesPedido; $('sup-inv').textContent = r.invitacion || ''; aviso($('m-exp'), '', 'ok'); llenarEmpleados(r.lista || []); pintarSup();
       $('sup-emp-caja').classList.remove('oculto'); $('sup-datos').classList.remove('oculto');
     }).catch(function () { if (!vigente('supervisor', p)) return; ocupado($('b-ver'), false, function () { return t('viewHours'); }); fallo($('m-sup'), true)(); });
@@ -807,6 +815,42 @@
 
   // El supervisor elige un empleado y ve solo sus horas del mes; "Todos" muestra el resumen general.
   var supDatos = null, supMes = '', supMesPedido = '', resolviendoCorreccion = false, resolviendoVacaciones = false, revisionVacacionesSup = 0;
+  var revisionInvitacionSup = 0;
+  $('b-desbloquear').addEventListener('click', async function () {
+    var boton = $('b-desbloquear'), mensaje = $('m-desbloquear'), clave = claveSup, sel = $('sup-emp'), id = sel.value;
+    if (!clave || !id || id === 'todos' || boton.disabled) return;
+    var nombre = sel.options[sel.selectedIndex].getAttribute('data-nombre');
+    aviso(mensaje, '', 'mal');
+    ocupado(boton, true, function () { return t('loading'); });
+    try {
+      var r = await servidor('api_desbloquear', clave, id);
+      if (claveSup === clave && sel.value === id) {
+        aviso(mensaje, r.ok ? function () { return t('accessUnlocked', { name: nombre }); } : r.error, r.ok ? 'ok' : 'mal');
+      }
+    } catch (e) {
+      if (claveSup === clave && sel.value === id) {
+        if (e.server) aviso(mensaje, e.message, 'mal'); else fallo(mensaje)();
+      }
+    } finally { ocupado(boton, false, function () { return t('unlockAccess'); }); }
+  });
+  $('b-codigo-alta').addEventListener('click', async function () {
+    var boton = $('b-codigo-alta'), mensaje = $('m-codigo-alta'), clave = claveSup;
+    if (!clave || boton.disabled || !window.confirm(t('confirmCompanyCodeChange'))) return;
+    aviso(mensaje, '', 'mal');
+    ocupado(boton, true, function () { return t('changing'); });
+    try {
+      var r = await servidor('api_nuevoCodigoAlta', clave);
+      if (claveSup !== clave) return;
+      if (!r.ok) { aviso(mensaje, r.error, 'mal'); return; }
+      revisionInvitacionSup++;
+      supDatos.invitacion = r.invitacion;
+      $('sup-inv').textContent = r.invitacion;
+    } catch (e) {
+      if (claveSup === clave) {
+        if (e.server) aviso(mensaje, e.message, 'mal'); else fallo(mensaje)();
+      }
+    } finally { ocupado(boton, false, function () { return t('changeCompanyCode'); }); }
+  });
   function resumenCorreccion(d) {
     if (!d) return t('correctionNoRecord');
     return [horario(d).replace('\n', ' / '), pausa(d)].filter(Boolean).join(' · ');
@@ -958,6 +1002,7 @@
     if (!supDatos) return;
     pintarSinRegistro(); pintarCorrecciones(); pintarVacacionesSupervisor();
     var sel = $('sup-emp').value, uno = sel !== 'todos';
+    $('sup-desbloquear').classList.toggle('oculto', !sel || !uno);
     var emps = supDatos.empleados.filter(function (e) { return !uno || String(e.id) === sel; });
     var regs = supDatos.registros.filter(function (d) { return !uno || String(d.id) === sel; });
     if (uno && !emps.length) {
@@ -994,7 +1039,7 @@
     $('k-t2').textContent = uno ? t('regularHours') : t('hours'); $('k-horas').textContent = uno ? h(normales) : h(horas);
     $('k-extra').textContent = h(extra);
   }
-  $('sup-emp').addEventListener('change', pintarSup);
+  $('sup-emp').addEventListener('change', function () { aviso($('m-desbloquear'), '', 'mal'); pintarSup(); });
 
   // ----- ayuda: recuperar acceso y enviar reportes -----
   var rpCorreo = '';

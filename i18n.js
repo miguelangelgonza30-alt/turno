@@ -34,6 +34,14 @@
     newEmployee: ["Nuevo empleado", "Nuovo dipendente", "New employee"],
     registerIntro: ["Completa tus datos. Te enviaremos un código a tu correo para confirmar el registro.", "Inserisci i tuoi dati. Ti invieremo un codice via email per confermare la registrazione.", "Enter your details. We'll email you a code to confirm your registration."],
     companyCode: ["Código de la empresa", "Codice aziendale", "Company code"],
+    unlockAccess: ["Desbloquear acceso", "Sblocca accesso", "Unlock access"],
+    accessUnlocked: ["Acceso desbloqueado: {name}", "Accesso sbloccato: {name}", "Access unlocked: {name}"],
+    supervisorAccessUnlocked: ["Acceso del supervisor desbloqueado.", "Accesso del supervisore sbloccato.", "Supervisor access unlocked."],
+    invalidEmployeeId: ["ID de empleado no válido.", "ID dipendente non valido.", "Invalid employee ID."],
+    employeeNotFound: ["Empleado no encontrado.", "Dipendente non trovato.", "Employee not found."],
+    registrationLocked: ["El registro está bloqueado temporalmente. Pide a tu supervisor que cambie el código de la empresa.", "La registrazione è temporaneamente bloccata. Chiedi al tuo supervisore di cambiare il codice aziendale.", "Registration is temporarily locked. Ask your supervisor to change the company code."],
+    changeCompanyCode: ["Cambiar código", "Cambia codice", "Change code"],
+    confirmCompanyCodeChange: ["¿Cambiar el código de la empresa? El anterior dejará de servir.", "Cambiare il codice aziendale? Il codice precedente non sarà più valido.", "Change the company code? The previous code will stop working."],
     askSupervisor: ["Te lo da tu supervisor", "Chiedilo al tuo responsabile", "Ask your supervisor"],
     firstName: ["Nombre", "Nome", "First name"],
     lastName: ["Apellido", "Cognome", "Last name"],
@@ -353,6 +361,10 @@
   });
 
   var exact = {
+    "Acceso del supervisor desbloqueado.": "supervisorAccessUnlocked",
+    "ID de empleado no válido.": "invalidEmployeeId",
+    "Empleado no encontrado.": "employeeNotFound",
+    "El registro está bloqueado temporalmente. Pide a tu supervisor que cambie el código de la empresa.": "registrationLocked",
     "Las vacaciones se piden al supervisor con «Pedir vacaciones».": "requestVacationInstead",
     "La fecha de inicio debe ser anterior o igual a la fecha de fin.": "vacationDateOrder",
     "Las solicitudes de vacaciones pueden abarcar como máximo 31 días.": "vacationDateRange",
