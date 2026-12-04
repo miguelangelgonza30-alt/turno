@@ -120,17 +120,27 @@
     <div class="tarjeta">
       <h2 data-i18n="logShift">Registrar jornada</h2>
       <p class="sub" data-i18n="shiftIntro">Elige el día y tu horario. Cada día se registra una sola vez.</p>
-      <label for="fecha" data-i18n="date">Fecha</label>
-      <input id="fecha" type="date">
+      <div id="fecha-caja">
+        <label for="fecha" data-i18n="date">Fecha</label>
+        <input id="fecha" type="date">
+      </div>
       <label for="tipo" data-i18n="dayType">Tipo de día</label>
       <select id="tipo" aria-describedby="tipo-ayuda">
         <option value="trabajo" data-i18n="workDay">Día trabajado</option>
         <option value="libre" data-i18n="restDayOption">Día libre (descanso)</option>
         <option value="enfermedad" data-i18n="sickLeave">Enfermedad</option>
-        <option value="vacaciones" data-i18n="vacationOption">Vacaciones / festivo pedido</option>
+        <option value="vacaciones" data-i18n="vacation">Vacaciones</option>
         <option value="permiso" data-i18n="excusedLeaveOption">Permiso justificado</option>
       </select>
       <p class="sub" id="tipo-ayuda" data-i18n="dayTypeHelp">Si no viniste a trabajar, elige el motivo</p>
+      <div id="vac-form" class="oculto">
+        <div class="dos">
+          <div><label for="vac-desde" data-i18n="vacationFrom">Desde</label><input id="vac-desde" type="date"></div>
+          <div><label for="vac-hasta" data-i18n="vacationTo">Hasta</label><input id="vac-hasta" type="date"></div>
+        </div>
+        <label for="vac-nota" data-i18n="vacationNoteOptional">Nota (opcional)</label>
+        <textarea id="vac-nota" rows="2" maxlength="300"></textarea>
+      </div>
       <div id="justificante-caja" class="oculto">
         <input id="justificante" class="doc-archivo" type="file" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg" data-i18n-aria="documentUpload" aria-describedby="justificante-ayuda">
         <label class="doc-control" for="justificante">
@@ -160,6 +170,11 @@
       <div id="m-sin-conexion" class="aviso oculto" role="status"></div>
       <div id="m-cola" class="aviso oculto" role="status"></div>
     </div>
+    <section class="tarjeta" aria-labelledby="vac-titulo">
+      <h2 id="vac-titulo" data-i18n="myVacations">Mis vacaciones</h2>
+      <div id="vac-lista"></div>
+      <div id="m-vac" class="aviso oculto" role="status"></div>
+    </section>
     <div class="tarjeta">
       <h2 data-i18n="myWeek">Mi semana</h2>
       <div class="progreso"><span><b id="s-horas">0,00</b> <span data-i18n="outOf">de</span> <span id="s-limite">40</span> h</span><span><span data-i18n="overtime">Extra</span> <b id="s-extra" class="ex">0,00</b></span></div>
@@ -246,6 +261,11 @@
       </div>
     </div>
     <div id="sup-datos" class="oculto">
+      <section id="sup-sin-registro" class="tarjeta oculto" aria-labelledby="sup-sin-registro-titulo">
+        <h2 id="sup-sin-registro-titulo" data-i18n="missingRecords">Sin registrar</h2>
+        <p id="sup-sin-hoy"></p>
+        <p id="sup-sin-ayer"></p>
+      </section>
       <div class="cifras">
         <div class="cifra"><span id="k-t1" data-i18n="employees">Empleados</span><b id="k-emp">0</b></div>
         <div class="cifra"><span id="k-t2" data-i18n="hours">Horas</span><b id="k-horas">0</b></div>
@@ -262,6 +282,11 @@
         <h2 id="sup-cor-titulo"></h2>
         <div id="sup-cor-lista"></div>
         <div id="m-sup-cor" class="aviso oculto" role="status"></div>
+      </section>
+      <section class="tarjeta" aria-labelledby="sup-vac-titulo">
+        <h2 id="sup-vac-titulo"></h2>
+        <div id="sup-vac-lista"></div>
+        <div id="m-sup-vac" class="aviso oculto" role="status"></div>
       </section>
       <div class="tarjeta">
         <h2 data-i18n="monthlyRecords">Registros del mes</h2>
@@ -280,6 +305,12 @@
         <p class="sub" data-i18n="exportHelp">El supervisor recibe el resumen mensual por correo, con un PDF y un CSV para Excel.</p>
         <button id="b-exportar" class="secundario" data-i18n="sendSummary">Enviar resumen del mes a mi correo</button>
         <div id="m-exp" class="aviso oculto" role="status"></div>
+        <form id="sup-anual">
+          <label for="sup-anio" data-i18n="reportYear">Año</label>
+          <input id="sup-anio" type="number" min="2020" step="1" required>
+          <button id="b-anual" type="submit" class="secundario" data-i18n="sendAnnualReport">Enviar informe del año</button>
+        </form>
+        <div id="m-anual" class="aviso oculto" role="status"></div>
       </div>
     </div>
     <button id="b-volver" class="enlace" data-i18n="backToLog">Volver al registro</button>

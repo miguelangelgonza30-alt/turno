@@ -115,16 +115,23 @@
     return d.pausa === 0 || d.pausa === '0' ? t('noLunch') : t('minutes', { n: d.pausa });
   }
   $('fecha').value = hoy(); $('mes').value = hoy().substring(0, 7);
+  $('sup-anio').value = $('sup-anio').max = hoy().substring(0, 4);
 
   function vista() {
-    var tipo = $('tipo').value, libre = tipo !== 'trabajo', v = $('vista');
+    var tipo = $('tipo').value, libre = tipo !== 'trabajo', v = $('vista'), vacaciones = tipo === 'vacaciones';
+    $('fecha-caja').classList.toggle('oculto', vacaciones);
+    $('vac-form').classList.toggle('oculto', !vacaciones);
+    if (vacaciones && !$('vac-desde').value && !$('vac-hasta').value) {
+      $('vac-desde').value = $('vac-hasta').value = $('fecha').value || hoy();
+    }
     $('horario').classList.toggle('oculto', libre);
     var requiere = tipo === 'enfermedad' || tipo === 'permiso';
     $('justificante-caja').classList.toggle('oculto', !requiere);
     $('justificante').required = requiere; $('justificante').disabled = !requiere;
     $('justificante-ayuda').classList.toggle('oculto', tipo !== 'enfermedad');
     describirJustificante($('justificante'), tipo === 'enfermedad' ? ['justificante-ayuda'] : []);
-    v.className = 'vista';
+    v.className = vacaciones ? 'vista oculto' : 'vista';
+    if (vacaciones) return;
     var c = libre ? { horas: 0 } : calcular();
     if (c.error) { v.className = 'vista error'; v.textContent = c.error(); return; }
     var etiqueta = document.createElement('span'), total = document.createElement('b');
@@ -133,6 +140,7 @@
     v.textContent = ''; v.appendChild(etiqueta); v.appendChild(total);
   }
   ['tipo', 'entrada', 'salida', 'entrada2', 'salida2', 'pausa'].forEach(function (id) { $(id).addEventListener('change', vista); });
+  $('tipo').addEventListener('change', function () { bloqueo(); aviso($('m-registro'), '', 'mal'); });
   vista();
 
   function tipoJustificante(archivo) {
@@ -228,7 +236,9 @@
   var dialogoCorreccion = $('cor-dialog');
   ['tipo', 'entrada', 'salida', 'entrada2', 'salida2', 'pausa'].forEach(function (id) {
     Array.prototype.forEach.call($(id).options, function (opcion) {
-      $('cor-' + id).appendChild(opcion.cloneNode(true));
+      var copia = opcion.cloneNode(true);
+      if (id === 'tipo' && copia.value === 'vacaciones') copia.disabled = true;
+      $('cor-' + id).appendChild(copia);
     });
   });
   function vistaCorreccion() {
@@ -283,6 +293,7 @@
       return;
     }
     if (d.accion === 'cambiar') {
+      if (tipo === 'vacaciones') { aviso($('m-cor'), function () { return t('requestVacationInstead'); }, 'mal'); return; }
       d.libre = tipo !== 'trabajo';
       d.motivo = d.libre ? tipo : '';
       d.entrada = $('cor-entrada').value; d.salida = $('cor-salida').value; d.pausa = +$('cor-pausa').value;
@@ -323,7 +334,9 @@
   var cola;
   try { cola = TurnoCola(localStorage); } catch (e) {}
   var semanaActual = null;
+  var comprobandoSemana = null;
   var guardando = null;
+  var vacMutando = null;
   function pendientes() {
     try { return sesion && cola ? cola.list(sesion.id) : []; } catch (e) { return []; }
   }
@@ -332,9 +345,15 @@
   }
   function bloqueo() {
     if (guardando === sesion && guardando) return;
+    if ($('tipo').value === 'vacaciones') {
+      ocupado($('b-guardar'), !privacidadAceptada() || vacMutando === sesion, function () { return t(vacMutando && vacMutando === sesion ? 'sending' : 'requestVacation'); });
+      return;
+    }
     var ya = !!semanaActual && semanaActual.dias.some(function (d) { return d.fecha === $('fecha').value; });
     var enCola = pendiente($('fecha').value);
-    ocupado($('b-guardar'), !privacidadAceptada() || ya || enCola, function () { return t(enCola ? 'pendingSend' : ya ? 'alreadyLogged' : 'save'); });
+    var comprobando = comprobandoSemana && vigente('semana', comprobandoSemana);
+    ocupado($('b-guardar'), !privacidadAceptada() || ya || enCola || !!comprobando,
+      function () { return t(enCola ? 'pendingSend' : ya ? 'alreadyLogged' : comprobando ? 'checking' : 'save'); });
   }
 
   function pintarSemana(sem) {
@@ -390,7 +409,7 @@
         if ($('p-sup').classList.contains('oculto') && $('p-ayuda').classList.contains('oculto')) mostrar('p-login');
         return;
       }
-      aviso($('m-login'), '', 'mal'); abrirSesion(id, r.token || pin, r.nombre, r.semana, r.foto, false, r.privacidad);
+      aviso($('m-login'), '', 'mal'); abrirSesion(id, r.token || pin, r.nombre, r.semana, r.foto, false, r.privacidad, r.vacaciones);
     }).catch(function (e) {
       if (!vigente('login', p)) return;
       ocupado($('b-entrar'), false, function () { return t('signIn'); });
@@ -400,16 +419,18 @@
       } else fallo($('m-login'), true)();
     });
   }
-  function abrirSesion(id, pin, nombre, semana, foto, sinConexion, privacidad) {
-    sesion = { id: id, pin: pin, nombre: nombre || String(id), foto: foto || '', privacidad: privacidad || { aceptada: false, version: '2026-12', empresa: '', contacto: '' } };
+  function abrirSesion(id, pin, nombre, semana, foto, sinConexion, privacidad, vacaciones) {
+    sesion = { id: id, pin: pin, nombre: nombre || String(id), foto: foto || '', vacaciones: vacaciones || (sinConexion ? null : []), privacidad: privacidad || { aceptada: false, version: '2026-12', empresa: '', contacto: '' } };
     recordar(sesion);
     // Un inicio de sesión automático que termina tarde no saca al usuario del área de supervisor ni de la ayuda.
     var fuera = !$('p-sup').classList.contains('oculto') || !$('p-ayuda').classList.contains('oculto');
     if (!fuera) ficha(sesion.nombre, 'ID ' + id, sesion.foto);
     aviso($('m-registro'), '', 'ok');
     aviso($('m-cola'), '', 'ok');
+    aviso($('m-vac'), '', 'ok');
     avisoConexion(sinConexion);
     pintarSemana(semana);
+    pintarVacaciones();
     if (!fuera) mostrar('p-registro');
     if (!sinConexion && privacidadAceptada()) enviarPendientes();
   }
@@ -453,6 +474,7 @@
     ocupado($('b-entrar'), false, function () { return t('signIn'); }); ocupado($('b-guardar'), false, function () { return t('save'); }); ocupado($('b-ver'), false, function () { return t('viewHours'); });
     sesion = null; semanaActual = null; guardando = null; recordar(null); $('id').value = ''; $('pin').value = '';
     limpiarJustificante();
+    $('tipo').value = 'trabajo'; $('vac-desde').value = $('vac-hasta').value = $('vac-nota').value = ''; vista(); pintarVacaciones();
     ficha(''); aviso($('m-registro'), '', 'ok');
     $('fecha').value = hoy(); mostrar('p-login');
   }
@@ -519,7 +541,7 @@
       ['n-inv', 'n-nombre', 'n-apellido', 'n-correo', 'n-tel', 'n-pin', 'n-pin2', 'n-codigo'].forEach(function (i) { $(i).value = ''; });
       $('n-acepto').checked = false;
       var pin = alta.pin; alta = null;
-      abrirSesion(r.id, r.token || pin, r.nombre, r.semana, r.foto, false, r.privacidad);
+      abrirSesion(r.id, r.token || pin, r.nombre, r.semana, r.foto, false, r.privacidad, r.vacaciones);
       aviso($('m-registro'), function () { return t('registered', { id: r.id }); }, 'ok');
     }).catch(function () { ocupado($('b-confirmar'), false, function () { return t('confirmRegistration'); }); fallo($('m-nuevo'))(); });
   });
@@ -532,13 +554,18 @@
     if (!semanaActual || semanaActual.lunes !== lunes($('fecha').value)) pintarSemana(semanaVacia());
     else bloqueo();
     if (navigator.onLine === false) return;
-    var p = pedir('semana');
-    if (!guardando && !pendiente($('fecha').value)) ocupado($('b-guardar'), true, function () { return t('checking'); });
+    var p = pedir('semana'), vacaciones = sesion.vacaciones;
+    comprobandoSemana = p; bloqueo();
     return servidor('api_semana', sesion.id, sesion.pin, $('fecha').value).then(function (r) {
       if (!vigente('semana', p)) return;
-      if (r.ok) { avisoConexion(false); pintarSemana(r.semana); } else bloqueo();
+      comprobandoSemana = null;
+      if (r.ok) {
+        avisoConexion(false); pintarSemana(r.semana);
+        if (r.vacaciones && vacaciones === sesion.vacaciones) { sesion.vacaciones = r.vacaciones; pintarVacaciones(); }
+      } else bloqueo();
     }).catch(function (e) {
       if (!vigente('semana', p)) return;
+      comprobandoSemana = null;
       if (e.network) avisoConexion(true);
       bloqueo();
     });
@@ -606,20 +633,77 @@
   });
   setInterval(function () { if (!document.hidden) enviarPendientes(); }, 60000);
 
+  function rangoVacaciones(r) {
+    return r.desde + '–' + r.hasta + ' · ' + t(r.dias === 1 ? 'vacationOneDay' : 'vacationDays', { n: r.dias });
+  }
+  var estadosVacaciones = { Pendiente: 'vacationPending', Aprobada: 'vacationApproved', Rechazada: 'vacationRejected', Anulada: 'vacationCancelled' };
+  function pintarVacaciones() {
+    var lista = $('vac-lista');
+    lista.textContent = '';
+    if (!sesion) return;
+    if (!sesion.vacaciones) { lista.textContent = t('offlineVacationList'); return; }
+    if (!sesion.vacaciones.length) { lista.textContent = t('noVacations'); return; }
+    sesion.vacaciones.forEach(function (r) {
+      var caja = document.createElement('article'), titulo = document.createElement('h3');
+      caja.className = 'cor-solicitud'; titulo.textContent = rangoVacaciones(r) + ' · ' + t(estadosVacaciones[r.estado]);
+      caja.appendChild(titulo);
+      if (r.notaSupervisor) {
+        var nota = document.createElement('p'); nota.textContent = t('vacationSupervisorNote', { note: r.notaSupervisor }); caja.appendChild(nota);
+      }
+      if (r.estado === 'Pendiente') {
+        var boton = document.createElement('button'); boton.type = 'button'; boton.className = 'secundario';
+        boton.textContent = t('cancelVacation'); boton.disabled = vacMutando === sesion;
+        boton.addEventListener('click', function () { return cambiarVacaciones(r.codigo); });
+        caja.appendChild(boton);
+      }
+      lista.appendChild(caja);
+    });
+  }
+  async function cambiarVacaciones(codigo) {
+    var actual = sesion, mensaje = $(codigo ? 'm-vac' : 'm-registro');
+    if (!privacidadAceptada() || vacMutando === actual) return;
+    if (navigator.onLine === false) { aviso(mensaje, function () { return t('offlineVacation'); }, 'mal'); return; }
+    var d = { desde: $('vac-desde').value, hasta: $('vac-hasta').value, nota: $('vac-nota').value.trim() };
+    if (!codigo && (!d.desde || !d.hasta)) {
+      aviso(mensaje, function () { return t('chooseVacationDates'); }, 'mal'); return;
+    }
+    vacMutando = actual; bloqueo(); pintarVacaciones(); aviso(mensaje, '', 'mal');
+    try {
+      var r = await (codigo ? servidor('api_anularVacaciones', actual.id, actual.pin, codigo) : servidor('api_pedirVacaciones', actual.id, actual.pin, d));
+      if (sesion !== actual) return;
+      if (!r.ok) { aviso(mensaje, r.error, 'mal'); return; }
+      actual.vacaciones = r.vacaciones;
+      if (!codigo && $('vac-nota').value.trim() === d.nota) $('vac-nota').value = '';
+      aviso(mensaje, function () { return t(codigo ? 'vacationCancelSuccess' : 'correctionSent'); }, 'ok');
+    } catch (e) {
+      if (sesion !== actual) return;
+      if (e.network) aviso(mensaje, function () { return t('offlineVacation'); }, 'mal');
+      else if (e.server) aviso(mensaje, e.message, 'mal');
+      else fallo(mensaje)();
+    } finally {
+      if (vacMutando === actual) vacMutando = null;
+      if (sesion === actual) { bloqueo(); pintarVacaciones(); }
+    }
+  }
   $('b-guardar').addEventListener('click', function () {
-    if (!privacidadAceptada() || guardando === sesion || pendiente($('fecha').value)) return;
+    if (!privacidadAceptada() || guardando === sesion) return;
     var tipo = $('tipo').value, libre = tipo !== 'trabajo';
+    if (tipo === 'vacaciones') return cambiarVacaciones();
+    if (pendiente($('fecha').value)) return;
     var d = { idioma: i18n.language(), fecha: $('fecha').value, libre: libre, motivo: libre ? tipo : '', entrada: $('entrada').value, salida: $('salida').value, pausa: +$('pausa').value };
     if ($('partido').checked && !d.libre) { d.entrada2 = $('entrada2').value; d.salida2 = $('salida2').value; }
     if (!d.fecha) { aviso($('m-registro'), function () { return t('chooseDate'); }, 'mal'); return; }
     if (!d.libre && calcular().error) { aviso($('m-registro'), calcular().error, 'mal'); return; }
     var requiere = tipo === 'enfermedad' || tipo === 'permiso';
+    if (requiere && navigator.onLine === false) {
+      aviso($('m-registro'), function () { return t('offlineWithDocument'); }, 'mal'); return;
+    }
     var archivo = $('justificante').files && $('justificante').files[0];
     if (requiere && !archivo) { aviso($('m-registro'), function () { return t(tipo === 'enfermedad' ? 'medicalPhotoRequired' : 'leavePhotoRequired'); }, 'mal'); return; }
     ocupado($('b-guardar'), true, function () { return t('saving'); });
     var actual = sesion;
     guardando = actual;
-    (requiere ? prepararJustificante(archivo) : Promise.resolve('')).then(function (datos) {
+    return (requiere ? prepararJustificante(archivo) : Promise.resolve('')).then(function (datos) {
       if (sesion !== actual) throw new Error('sessionChanged');
       if (datos) d.justificante = datos;
       return servidor('api_guardar', actual.id, actual.pin, d);
@@ -643,6 +727,7 @@
       if (!d.libre) { try { localStorage.setItem('turno_horario', JSON.stringify({ e: d.entrada, s: d.salida, e2: d.entrada2 || '', s2: d.salida2 || '', p: String(d.pausa) })); } catch (e) {} }
       limpiarJustificante(); $('tipo').value = 'trabajo'; vista();
       if (r.semana.lunes === lunes($('fecha').value || hoy())) pintarSemana(r.semana);
+      else bloqueo();
     }).catch(function (e) {
       if (sesion !== actual) return;
       guardando = null;
@@ -650,6 +735,7 @@
       if (esErrorJustificante(e)) aviso($('m-registro'), function () { return t(e.message); }, 'mal');
       else if (e && e.network) {
         if (!privacidadAceptada()) return;
+        if (requiere) { aviso($('m-registro'), function () { return t('offlineWithDocument'); }, 'mal'); return; }
         try {
           var creado = Date.now(), clave = creado + '-' + Math.random().toString(36).slice(2);
           if (!pendiente(d.fecha)) cola.add({ clave: clave, id: actual.id, ficha: actual.pin, d: d, creado: creado });
@@ -674,8 +760,10 @@
     consultas.supervisor++;
     ocupado($('b-ver'), false, function () { return t('viewHours'); });
     aviso($('m-sup-cor'), '', 'mal');
+    aviso($('m-sup-vac'), '', 'mal'); aviso($('m-anual'), '', 'mal');
     $('sup-cor-lista').textContent = '';
-    supDatos = null; $('sup-emp-caja').classList.add('oculto');
+    $('sup-vac-lista').textContent = '';
+    supDatos = null; supMesPedido = ''; $('sup-emp-caja').classList.add('oculto');
     aviso($('m-sup'), '', 'mal'); if (sesion) ficha(sesion.nombre, 'ID ' + sesion.id, sesion.foto);
     mostrar(panelEmpleado());
   });
@@ -701,14 +789,16 @@
   function verSupervisor(mesPedido) {
     var clave = claveSup || $('clave').value;
     if (!clave || !mesPedido) { aviso($('m-sup'), function () { return t('needPasswordAndMonth'); }, 'mal'); return; }
+    supMesPedido = mesPedido;
     ocupado($('b-ver'), true, function () { return t('loading'); });
-    var p = pedir('supervisor');
+    var p = pedir('supervisor'), revision = revisionVacacionesSup;
     servidor('api_supervisor', clave, mesPedido).then(function (r) {
       if (!vigente('supervisor', p)) return;
       ocupado($('b-ver'), false, function () { return t('viewHours'); });
       if (!r.ok) { $('sup-datos').classList.add('oculto'); aviso($('m-sup'), r.error, 'mal'); return; }
       claveSup = r.ficha || clave; $('clave').value = ''; $('sup-clave').classList.add('oculto'); aviso($('m-sup'), '', 'mal');
       $('b-olvido').classList.add('oculto'); $('sup-rec').classList.add('oculto');
+      if (supDatos && revision !== revisionVacacionesSup) r.vacaciones = supDatos.vacaciones;
       supDatos = r; supMes = mesPedido; $('sup-inv').textContent = r.invitacion || ''; aviso($('m-exp'), '', 'ok'); llenarEmpleados(r.lista || []); pintarSup();
       $('sup-emp-caja').classList.remove('oculto'); $('sup-datos').classList.remove('oculto');
     }).catch(function () { if (!vigente('supervisor', p)) return; ocupado($('b-ver'), false, function () { return t('viewHours'); }); fallo($('m-sup'), true)(); });
@@ -716,15 +806,33 @@
   $('b-ver').addEventListener('click', function () { verSupervisor($('mes').value); });
 
   // El supervisor elige un empleado y ve solo sus horas del mes; "Todos" muestra el resumen general.
-  var supDatos = null, supMes = '', resolviendoCorreccion = false;
+  var supDatos = null, supMes = '', supMesPedido = '', resolviendoCorreccion = false, resolviendoVacaciones = false, revisionVacacionesSup = 0;
   function resumenCorreccion(d) {
     if (!d) return t('correctionNoRecord');
     return [horario(d).replace('\n', ' / '), pausa(d)].filter(Boolean).join(' · ');
   }
+  function accionesSupervisor(caja, id, valor, max, ocupado, resolver) {
+    var nota = document.createElement('input'), etiqueta = document.createElement('label');
+    nota.id = id; nota.maxLength = max; nota.value = valor || '';
+    etiqueta.htmlFor = nota.id; etiqueta.textContent = t('correctionNote');
+    var acciones = document.createElement('div'); acciones.className = 'dos';
+    ['aprobar', 'rechazar'].forEach(function (decision) {
+      var boton = document.createElement('button');
+      boton.type = 'button'; boton.className = 'secundario'; boton.disabled = ocupado;
+      boton.textContent = t(decision === 'aprobar' ? 'correctionApprove' : 'correctionReject');
+      boton.addEventListener('click', function () { resolver(decision, nota.value); });
+      acciones.appendChild(boton);
+    });
+    caja.append(etiqueta, nota, acciones);
+  }
+  function notasSupervisor(lista) {
+    var notas = Object.create(null);
+    lista.querySelectorAll('input').forEach(function (input) { notas[input.id] = input.value; });
+    return notas;
+  }
   function pintarCorrecciones() {
     var lista = $('sup-cor-lista'), correcciones = supDatos.correcciones || [];
-    var notas = Object.create(null);
-    lista.querySelectorAll('input').forEach(function (input) { notas[input.dataset.codigo] = input.value; });
+    var notas = notasSupervisor(lista);
     lista.textContent = '';
     $('sup-cor-titulo').textContent = t('correctionsPending', { n: correcciones.length });
     correcciones.forEach(function (r) {
@@ -741,19 +849,11 @@
         enlace.href = documento; enlace.target = '_blank'; enlace.rel = 'noopener noreferrer';
         enlace.textContent = t('correctionViewPhoto'); caja.appendChild(enlace);
       }
-      var nota = document.createElement('input'), etiqueta = document.createElement('label');
-      nota.id = 'nota-cor-' + r.codigo; nota.dataset.codigo = r.codigo; nota.maxLength = 1000;
-      nota.value = notas[r.codigo] || '';
-      etiqueta.htmlFor = nota.id; etiqueta.textContent = t('correctionNote');
-      var acciones = document.createElement('div'); acciones.className = 'dos';
-      ['aprobar', 'rechazar'].forEach(function (decision) {
-        var boton = document.createElement('button');
-        boton.type = 'button'; boton.className = 'secundario'; boton.disabled = resolviendoCorreccion;
-        boton.textContent = t(decision === 'aprobar' ? 'correctionApprove' : 'correctionReject');
-        boton.addEventListener('click', function () { resolverCorreccion(r.codigo, decision, nota.value); });
-        acciones.appendChild(boton);
+      var id = 'nota-cor-' + r.codigo;
+      accionesSupervisor(caja, id, notas[id], 1000, resolviendoCorreccion, function (decision, nota) {
+        resolverCorreccion(r.codigo, decision, nota);
       });
-      caja.append(etiqueta, nota, acciones); lista.appendChild(caja);
+      lista.appendChild(caja);
     });
   }
   async function resolverCorreccion(codigo, decision, nota) {
@@ -768,13 +868,60 @@
       if (!r.ok) { aviso($('m-sup-cor'), r.error, 'mal'); return; }
       supDatos.correcciones = r.correcciones;
       aviso($('m-sup-cor'), function () { return t(decision === 'aprobar' ? 'correctionApproved' : 'correctionRejected'); }, 'ok');
-      if (decision === 'aprobar') verSupervisor(supMes);
+      if (decision === 'aprobar') verSupervisor(supMesPedido || supMes);
     } catch (e) {
       if (supDatos && claveSup === clave) fallo($('m-sup-cor'))();
     } finally {
       resolviendoCorreccion = false;
       if (supDatos) pintarCorrecciones();
     }
+  }
+  function pintarVacacionesSupervisor() {
+    var lista = $('sup-vac-lista'), vacaciones = supDatos.vacaciones || [], notas = notasSupervisor(lista);
+    lista.textContent = '';
+    $('sup-vac-titulo').textContent = t('vacationsPending', { n: vacaciones.length });
+    vacaciones.forEach(function (r) {
+      var caja = document.createElement('article'), titulo = document.createElement('h3');
+      caja.className = 'cor-solicitud'; titulo.textContent = r.nombre + ' · ' + r.id + ' · ' + rangoVacaciones(r);
+      caja.appendChild(titulo);
+      if (r.nota) {
+        var nota = document.createElement('p'); nota.textContent = t('vacationEmployeeNote', { note: r.nota }); caja.appendChild(nota);
+      }
+      var id = 'nota-vac-' + r.codigo;
+      accionesSupervisor(caja, id, notas[id], 300, resolviendoVacaciones, function (decision, nota) {
+        resolverVacaciones(r.codigo, decision, nota);
+      });
+      lista.appendChild(caja);
+    });
+  }
+  async function resolverVacaciones(codigo, decision, nota) {
+    if (!claveSup || resolviendoVacaciones) return;
+    var clave = claveSup, mensaje = $('m-sup-vac');
+    resolviendoVacaciones = true; pintarVacacionesSupervisor(); aviso(mensaje, '', 'mal');
+    try {
+      var r = await servidor('api_resolverVacaciones', clave, codigo, decision, nota.trim());
+      if (!supDatos || claveSup !== clave) return;
+      if (!r.ok) { aviso(mensaje, r.error, 'mal'); return; }
+      revisionVacacionesSup++;
+      supDatos.vacaciones = r.vacaciones;
+      aviso(mensaje, function () { return t(decision === 'aprobar' ? 'vacationApprovedSuccess' : 'vacationRejectedSuccess'); }, 'ok');
+      if (decision === 'aprobar') verSupervisor(supMesPedido || supMes);
+    } catch (e) {
+      if (supDatos && claveSup === clave) fallo(mensaje)();
+    } finally {
+      resolviendoVacaciones = false;
+      if (supDatos) pintarVacacionesSupervisor();
+    }
+  }
+  function pintarSinRegistro() {
+    var dias = supDatos.sinRegistro || [];
+    $('sup-sin-registro').classList.toggle('oculto', dias.length !== 2);
+    if (dias.length !== 2) return;
+    ['sup-sin-hoy', 'sup-sin-ayer'].forEach(function (id, i) {
+      var empleados = dias[i].empleados;
+      var nombres = empleados.length ? empleados.map(function (e) { return e.nombre; }).join(', ') : t('allHaveRecords');
+      $(id).textContent = t(i === 0 ? 'missingToday' : 'missingYesterday', { names: nombres });
+    });
   }
   $('b-exportar').addEventListener('click', function () {
     if (!claveSup || !supMes) return;
@@ -785,6 +932,20 @@
       aviso($('m-exp'), r.ok ? function () { return t('summarySent', { month: mesEnviado, email: r.destino }); } : r.error, r.ok ? 'ok' : 'mal');
     }).catch(function () { ocupado($('b-exportar'), false, function () { return t('sendSummary'); }); fallo($('m-exp'))(); });
   });
+  $('sup-anual').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var boton = $('b-anual'), anio = $('sup-anio').value, clave = claveSup, mensaje = $('m-anual');
+    if (!clave || boton.disabled) return;
+    ocupado(boton, true, function () { return t('sending'); }); aviso(mensaje, '', 'mal');
+    try {
+      var r = await servidor('api_informeAnual', clave, anio);
+      if (claveSup === clave) {
+        aviso(mensaje, r.ok ? function () { return t('annualReportSent', { year: anio, email: r.destino }); } : r.error, r.ok ? 'ok' : 'mal');
+      }
+    } catch (e) {
+      if (claveSup === clave) fallo(mensaje)();
+    } finally { ocupado(boton, false, function () { return t('sendAnnualReport'); }); }
+  });
   function llenarEmpleados(lista) {
     var sel = $('sup-emp'), antes = sel.value; sel.textContent = '';
     lista.forEach(function (e) {
@@ -794,8 +955,8 @@
     if (antes && sel.querySelector('option[value="' + antes + '"]')) sel.value = antes;
   }
   function pintarSup() {
-    pintarCorrecciones();
     if (!supDatos) return;
+    pintarSinRegistro(); pintarCorrecciones(); pintarVacacionesSupervisor();
     var sel = $('sup-emp').value, uno = sel !== 'todos';
     var emps = supDatos.empleados.filter(function (e) { return !uno || String(e.id) === sel; });
     var regs = supDatos.registros.filter(function (d) { return !uno || String(d.id) === sel; });
@@ -863,7 +1024,11 @@
       if (!r.ok) { aviso($('m-rp'), r.error, 'mal'); return; }
       pasoRp(1); $('rp-correo').value = '';
       if (sesion) {
-        if (String(sesion.id) === String(r.id)) { sesion.pin = r.token || pin; recordar(sesion); }
+        if (String(sesion.id) === String(r.id)) {
+          sesion.pin = r.token || pin;
+          if (r.vacaciones) { sesion.vacaciones = r.vacaciones; pintarVacaciones(); }
+          recordar(sesion);
+        }
         aviso($('m-rp'), function () { return t('pinChanged', { id: r.id }); }, 'ok'); return;
       }
       $('id').value = r.id; $('pin').value = ''; mostrar('p-login');
@@ -911,6 +1076,7 @@
     pintarPrivacidad();
     vistaCorreccion();
     if (semanaActual) traducirSemana(semanaActual);
+    pintarVacaciones();
     if (supDatos) {
       $('sup-emp').querySelector('option[value="todos"]').textContent = t('allEmployees');
       pintarSup();
