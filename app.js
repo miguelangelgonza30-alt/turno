@@ -596,7 +596,10 @@
       for (var i = 0; i < entradas.length && sesion === actual; i++) {
         var entrada = entradas[i], r;
         if (!pendientes().some(function (p) { return p.clave === entrada.clave; })) continue;
-        try { r = await servidor('api_guardar', entrada.id, entrada.ficha, entrada.d); }
+        // Si el día es del empleado con sesión abierta, se envía con su sesión actual: la ficha guardada en la cola
+        // deja de valer al cerrar sesión o cambiar el PIN, y el día se perdería.
+        var ficha = String(entrada.id) === String(actual.id) ? actual.pin : entrada.ficha;
+        try { r = await servidor('api_guardar', entrada.id, ficha, entrada.d); }
         catch (e) {
           if (sesion === actual) {
             if (e.network) avisoConexion(true);
@@ -607,6 +610,8 @@
         if (sesion !== actual) break;
         if (!r || typeof r.ok !== 'boolean') { fallo($('m-cola'))(); break; }
         recibido = true;
+        // Un error de acceso no borra el día de la cola: se reintenta cuando haya una sesión válida.
+        if (!r.ok && r.error === 'ID o PIN incorrecto.') break;
         if (r.ok || r.error !== 'No se pudo comprobar el certificado. Inténtalo de nuevo.') cola.remove(entrada.clave);
         avisoConexion(false);
         if (r.ok) enviados.push(entrada.d.fecha);
