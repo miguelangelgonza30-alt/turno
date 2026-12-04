@@ -1,6 +1,6 @@
 'use strict';
 // Incrementar al publicar cambios en los archivos estáticos.
-const CACHE = 'turno-shell-v14';
+const CACHE = 'turno-shell-v15';
 const SHELL = ['./', './index.html', './styles.css', './config.js', './api.js', './cola.js', './i18n.js', './app.js', './pwa.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const ASSETS = new Set(SHELL.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {

@@ -124,6 +124,7 @@
   $('sup-anio').value = $('sup-anio').max = hoy().substring(0, 4);
 
   function vista() {
+    pintarFichaje();
     var tipo = $('tipo').value, libre = tipo !== 'trabajo', v = $('vista'), vacaciones = tipo === 'vacaciones';
     $('fecha-caja').classList.toggle('oculto', vacaciones);
     $('vac-form').classList.toggle('oculto', !vacaciones);
@@ -639,6 +640,41 @@
   });
   setInterval(function () { if (!document.hidden) enviarPendientes(); }, 60000);
 
+  // ----- fichar: el teléfono guarda la hora de entrada; al salir rellena el día y lo guarda con el botón Guardar -----
+  function cuarto(ahora) {
+    var m = Math.round((ahora.getHours() * 60 + ahora.getMinutes()) / 15) * 15;
+    var dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + (m >= 1440 ? 1 : 0));
+    m = m % 1440;
+    return { fecha: dia.getFullYear() + '-' + dos(dia.getMonth() + 1) + '-' + dos(dia.getDate()), hora: dos(Math.floor(m / 60)) + ':' + dos(m % 60) };
+  }
+  function fichaje() {
+    try {
+      var f = JSON.parse(localStorage.getItem('turno_fichaje'));
+      return f && sesion && String(f.id) === String(sesion.id) ? f : null;
+    } catch (e) { return null; }
+  }
+  function guardarFichaje(f) { try { f ? localStorage.setItem('turno_fichaje', JSON.stringify(f)) : localStorage.removeItem('turno_fichaje'); } catch (e) {} }
+  function pintarFichaje() {
+    var f = fichaje();
+    $('b-fichar').textContent = t(f ? 'clockOut' : 'clockIn');
+    $('fichar-estado').textContent = f ? t('clockedInAt', { time: f.entrada, date: fechaCorta(f.fecha) }) : '';
+    $('fichar-estado').classList.toggle('oculto', !f);
+    $('b-fichar-anular').classList.toggle('oculto', !f);
+  }
+  function fichajeGuardado(fecha) {
+    var f = fichaje();
+    if (f && f.fecha === fecha) { guardarFichaje(null); pintarFichaje(); }
+  }
+  $('b-fichar').addEventListener('click', function () {
+    if (!sesion || guardando === sesion) return;
+    var f = fichaje(), ahora = cuarto(new Date());
+    if (!f) { guardarFichaje({ id: sesion.id, fecha: ahora.fecha, entrada: ahora.hora }); aviso($('m-registro'), '', 'ok'); pintarFichaje(); return; }
+    $('fecha').value = f.fecha; $('tipo').value = 'trabajo'; partido(false);
+    $('entrada').value = f.entrada; $('salida').value = ahora.hora;
+    vista(); $('b-guardar').click();
+  });
+  $('b-fichar-anular').addEventListener('click', function () { guardarFichaje(null); pintarFichaje(); });
+
   function rangoVacaciones(r) {
     function f(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
     return (r.desde === r.hasta ? f(r.desde) : f(r.desde) + ' – ' + f(r.hasta)) + ' · ' + t(r.dias === 1 ? 'vacationOneDay' : 'vacationDays', { n: r.dias });
@@ -731,6 +767,7 @@
         var texto = tramos.length > 1 ? t('splitSchedule', { first: tramos[0], second: tramos[1] }) : tramos[0];
         return t('shiftSaved', { date: fecha, schedule: texto });
       }, 'ok');
+      fichajeGuardado(d.fecha);
       if (!d.libre) { try { localStorage.setItem('turno_horario', JSON.stringify({ e: d.entrada, s: d.salida, e2: d.entrada2 || '', s2: d.salida2 || '', p: String(d.pausa) })); } catch (e) {} }
       limpiarJustificante(); $('tipo').value = 'trabajo'; vista();
       if (r.semana.lunes === lunes($('fecha').value || hoy())) pintarSemana(r.semana);
@@ -746,6 +783,7 @@
         try {
           var creado = Date.now(), clave = creado + '-' + Math.random().toString(36).slice(2);
           if (!pendiente(d.fecha)) cola.add({ clave: clave, id: actual.id, ficha: actual.pin, d: d, creado: creado });
+          fichajeGuardado(d.fecha);
         } catch (err) {
           aviso($('m-registro'), function () { return t(err.code || 'queueStorage'); }, 'mal');
           return;
